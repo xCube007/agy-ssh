@@ -11,7 +11,7 @@ English · [简体中文](./README.md)
 [Features](#features) · [Interface](#interface) · [Installation](#installation) · [Security](#security) · [AI Tools](#ai-tools) · [FAQ](#faq)
 
 [![License](https://img.shields.io/badge/license-MIT-2563eb)](#license)
-[![npm](https://img.shields.io/badge/npm%20package-v0.1.0-22c55e)](https://www.npmjs.com/package/agy-ssh)
+[![npm](https://img.shields.io/badge/npm%20package-v0.1.1-22c55e)](https://www.npmjs.com/package/agy-ssh)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933)](./package.json)
 [![Antigravity](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20MCP%20App-0ea5e9)](./plugin.json)
 [![MCP](https://img.shields.io/badge/MCP-SSH2%20%2B%20SFTP%20%2B%20PTY-6366f1)](#ai-tools)
@@ -31,11 +31,12 @@ English · [简体中文](./README.md)
 | **Conversational AI Operations** | Ships with always-on `rules/AGENTS.md` and an on-demand `skills/ssh-ops` runbook so AI can list servers, test connectivity, execute commands, and browse/read/write/upload/download files over SFTP. When adding credentials, AI opens the panel with non-sensitive fields prefilled instead of asking for passwords in chat. |
 | **Encrypted Credential Isolation** | Passwords and key passphrases are written exclusively via `visibility: ["app"]` tools and stored encrypted in `secrets.enc.json` (AES-256-GCM with random 12-byte IVs). The 32-byte master key is protected with Windows DPAPI (`CurrentUser`) on Windows and `0600` file permissions on macOS/Linux. **AI models never see plaintext secrets.** |
 | **3-Tier Safety Guardrails** | Independent per-server `permissive` / `standard` / `readonly` modes plus an `aiEnabled` switch, enforced with defense-in-depth across both a `PreToolUse` hook and the MCP server itself. |
+| **Built-in English / Chinese UI** | Automatically detects Antigravity's `hostContext.locale` (`en` / `zh`) with a one-click `中 / EN` toggle in the header, plus bilingual English/Chinese safety confirmation prompts. |
 | **Activity Audit Log** | Records both AI and console operations in a 500-entry ring buffer, filterable by source (All / AI / Console) and server. |
 
 ## Interface
 
-Built as a single self-contained HTML MCP App with zero external assets, `agy-ssh` automatically syncs with Antigravity's **Light / Dark themes** and host CSS tokens, adapting cleanly to both narrow **side pane (`aux_pane`)** and wide **global sidebar (`global`)** views:
+Built as a single self-contained HTML MCP App with zero external assets, `agy-ssh` automatically syncs with Antigravity's **Light / Dark themes** and host CSS tokens, auto-detects `hostContext.locale` with a one-click **`中 / EN`** header switcher, and adapts cleanly to both narrow **side pane (`aux_pane`)** and wide **global sidebar (`global`)** views:
 
 1. **Servers**: Search by alias, host, or tag; inspect auth type, safety badge, and AI toggle at a glance; launch the terminal, run inline connectivity tests, edit configs, or delete with in-app confirmation.
 2. **Console**: Compact top toolbar (server selector, live connection indicator, reconnect/disconnect, clear, plus host-gated **Attach to Chat** and **Send to AI** buttons) over a 100%-height xterm.js viewport with zero wasted padding. Supports `Ctrl+Shift+C` / `Ctrl+C` (when text is selected) to copy, `Ctrl+Shift+V` to paste, and raw `Ctrl+C` (`SIGINT`) when nothing is selected.

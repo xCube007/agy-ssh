@@ -108,7 +108,7 @@ export function registerAppTools(
           state,
         };
         return {
-          content: [{ type: 'text', text: `已保存服务器 "${saved.alias}" (${saved.host}:${saved.port})。` }],
+          content: [{ type: 'text', text: `Saved server "${saved.alias}" (${saved.host}:${saved.port}).` }],
           structuredContent: asStructured(result),
         };
       } catch (err) {
@@ -133,7 +133,7 @@ export function registerAppTools(
       const existing = store.getServerById(args.serverId);
       const deleted = store.deleteServer(args.serverId);
       if (!deleted) {
-        return appError(`未找到要删除的服务器 (id=${args.serverId})。`);
+        return appError(`Server not found (id=${args.serverId}).`);
       }
       sshManager.invalidateServer(args.serverId);
       const state = buildAppState(store, sshManager);
@@ -145,7 +145,7 @@ export function registerAppTools(
         content: [
           {
             type: 'text',
-            text: `已删除服务器 "${existing?.alias ?? args.serverId}"。`,
+            text: `Deleted server "${existing?.alias ?? args.serverId}".`,
           },
         ],
         structuredContent: asStructured(result),
@@ -198,7 +198,7 @@ export function registerAppTools(
     async (args) => {
       const target = store.getServerById(args.serverId);
       if (!target) {
-        return appError(`找不到服务器 (id=${args.serverId})。`);
+        return appError(`Server not found (id=${args.serverId}).`);
       }
 
       const startedAt = Date.now();
@@ -217,7 +217,7 @@ export function registerAppTools(
           exitCode: execResult.exitCode,
           ok: !execResult.aborted && execResult.exitCode === 0,
           durationMs: execResult.durationMs,
-          error: execResult.aborted ? execResult.stderr || '命令已中止或超时' : undefined,
+          error: execResult.aborted ? execResult.stderr || 'Command timed out or was aborted' : undefined,
         });
 
         const payload: ConsoleExecResult = {
@@ -247,7 +247,7 @@ export function registerAppTools(
           durationMs: Date.now() - startedAt,
           error: message,
         });
-        return appError(`终端执行失败：${message}`);
+        return appError(`Console command failed: ${message}`);
       }
     },
   );
@@ -273,7 +273,7 @@ export function registerAppTools(
         content: [
           {
             type: 'text',
-            text: cancelled ? '已发送中止信号。' : '当前没有正在执行的命令。',
+            text: cancelled ? 'Sent abort signal to active console command.' : 'No active command is running.',
           },
         ],
         structuredContent: asStructured(result),
@@ -300,7 +300,7 @@ export function registerAppTools(
           cwd,
         };
         return {
-          content: [{ type: 'text', text: `已将终端目录重置为 ${cwd}。` }],
+          content: [{ type: 'text', text: `Reset console working directory to ${cwd}.` }],
           structuredContent: asStructured(result),
         };
       } catch (err) {
@@ -355,7 +355,7 @@ export function registerAppTools(
         audit: remaining,
       };
       return {
-        content: [{ type: 'text', text: '已清空审计记录。' }],
+        content: [{ type: 'text', text: 'Cleared audit log entries.' }],
         structuredContent: asStructured(result),
       };
     },
@@ -379,7 +379,7 @@ export function registerAppTools(
     async (args) => {
       const target = store.getServerById(args.serverId);
       if (!target) {
-        return appError(`找不到服务器 (id=${args.serverId})。`);
+        return appError(`Server not found (id=${args.serverId}).`);
       }
 
       const startedAt = Date.now();
@@ -407,8 +407,8 @@ export function registerAppTools(
             {
               type: 'text',
               text: result.reattached
-                ? `已重新挂载服务器 "${target.alias}" 的交互终端会话 (${result.cols}x${result.rows})。`
-                : `已打开服务器 "${target.alias}" 的交互终端会话 (${result.cols}x${result.rows})。`,
+                ? `Reattached to interactive PTY session on "${target.alias}" (${result.cols}x${result.rows}).`
+                : `Opened interactive PTY session on "${target.alias}" (${result.cols}x${result.rows}).`,
             },
           ],
           structuredContent: asStructured(result),
@@ -425,7 +425,7 @@ export function registerAppTools(
           durationMs: Date.now() - startedAt,
           error: message,
         });
-        return appError(`打开交互终端失败：${message}`);
+        return appError(`Failed to open interactive PTY shell: ${message}`);
       }
     },
   );
@@ -532,7 +532,7 @@ export function registerAppTools(
     async (args) => {
       const result: PtyCloseResult = sshManager.closePty(args.sessionId);
       return {
-        content: [{ type: 'text', text: '已关闭交互终端会话。' }],
+        content: [{ type: 'text', text: 'Closed interactive PTY session.' }],
         structuredContent: asStructured(result),
       };
     },

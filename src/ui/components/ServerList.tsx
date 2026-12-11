@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { PermissionMode, ServerConfig, ServerTestResult } from '../../shared/types';
+import { t, type UiLocale } from '../i18n';
 
 export interface ServerTestUiState {
   status: 'testing' | 'ok' | 'fail';
@@ -8,6 +9,7 @@ export interface ServerTestUiState {
 }
 
 export interface ServerListProps {
+  locale: UiLocale;
   servers: ServerConfig[];
   loading: boolean;
   testStates: Record<string, ServerTestUiState>;
@@ -23,22 +25,26 @@ export interface ServerListProps {
   onRefresh: () => Promise<void>;
 }
 
-export function getPermissionMeta(mode: PermissionMode): {
+export function getPermissionMeta(
+  mode: PermissionMode,
+  locale: UiLocale = 'en',
+): {
   label: string;
   badgeClass: string;
 } {
   switch (mode) {
     case 'permissive':
-      return { label: '宽松', badgeClass: 'badge-warning' };
+      return { label: t(locale, 'perm.permissive'), badgeClass: 'badge-warning' };
     case 'readonly':
-      return { label: '只读', badgeClass: 'badge-success' };
+      return { label: t(locale, 'perm.readonly'), badgeClass: 'badge-success' };
     case 'standard':
     default:
-      return { label: '标准', badgeClass: 'badge-info' };
+      return { label: t(locale, 'perm.standard'), badgeClass: 'badge-info' };
   }
 }
 
 export const ServerList: React.FC<ServerListProps> = ({
+  locale,
   servers,
   loading,
   testStates,
@@ -64,7 +70,7 @@ export const ServerList: React.FC<ServerListProps> = ({
       if (srv.host.toLowerCase().includes(q)) return true;
       if (srv.username.toLowerCase().includes(q)) return true;
       if (srv.description?.toLowerCase().includes(q)) return true;
-      if (srv.tags.some((t) => t.toLowerCase().includes(q))) return true;
+      if (srv.tags.some((tag) => tag.toLowerCase().includes(q))) return true;
       return false;
     });
   }, [servers, query]);
@@ -92,8 +98,8 @@ export const ServerList: React.FC<ServerListProps> = ({
                   className="input"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="筛选别名、主机或标签..."
-                  aria-label="筛选服务器"
+                  placeholder={t(locale, 'servers.filterPlaceholder')}
+                  aria-label={t(locale, 'servers.filterAria')}
                 />
               </div>
             )}
@@ -104,7 +110,7 @@ export const ServerList: React.FC<ServerListProps> = ({
               className="btn btn-sm"
               onClick={() => void onRefresh()}
               disabled={loading}
-              title="刷新服务器列表"
+              title={t(locale, 'servers.refreshTitle')}
             >
               {loading ? <span className="spinner" /> : (
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -112,13 +118,13 @@ export const ServerList: React.FC<ServerListProps> = ({
                   <path d="M21 3v6h-6" />
                 </svg>
               )}
-              刷新
+              {t(locale, 'servers.refresh')}
             </button>
             <button type="button" className="btn btn-sm btn-primary" onClick={onAdd}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M12 5v14M5 12h14" />
               </svg>
-              添加服务器
+              {t(locale, 'servers.add')}
             </button>
           </div>
         </div>
@@ -133,25 +139,23 @@ export const ServerList: React.FC<ServerListProps> = ({
                 <circle cx="7" cy="17" r="1" fill="currentColor" />
               </svg>
             </div>
-            <h3 className="empty-state-title">尚未配置 SSH 服务器</h3>
-            <p className="empty-state-desc">
-              添加服务器后，可以在内置终端执行命令，并按独立权限策略授权 AI 协助排查和运维。
-            </p>
+            <h3 className="empty-state-title">{t(locale, 'servers.emptyTitle')}</h3>
+            <p className="empty-state-desc">{t(locale, 'servers.emptyDesc')}</p>
             <button type="button" className="btn btn-primary" onClick={onAdd}>
-              + 添加第一台服务器
+              {t(locale, 'servers.addFirst')}
             </button>
           </div>
         ) : filteredServers.length === 0 ? (
           <div className="empty-state">
-            <p className="empty-state-title">没有匹配的服务器</p>
+            <p className="empty-state-title">{t(locale, 'servers.noMatchTitle')}</p>
             <button type="button" className="btn btn-sm" onClick={() => setQuery('')}>
-              清除筛选条件
+              {t(locale, 'servers.clearFilter')}
             </button>
           </div>
         ) : (
           <div className="server-grid">
             {filteredServers.map((server) => {
-              const perm = getPermissionMeta(server.permissionMode);
+              const perm = getPermissionMeta(server.permissionMode, locale);
               const testState = testStates[server.id];
               const isTesting = testState?.status === 'testing';
               const isTogglingAi = togglingAiId === server.id;
@@ -164,14 +168,21 @@ export const ServerList: React.FC<ServerListProps> = ({
                     <div className="server-identity">
                       <div className="server-title-row">
                         <span className="server-alias">{server.alias}</span>
-                        <span className={`badge ${perm.badgeClass}`} title={`权限模式：${perm.label}`}>
+                        <span
+                          className={`badge ${perm.badgeClass}`}
+                          title={t(locale, 'servers.permTooltip', { mode: perm.label })}
+                        >
                           {perm.label}
                         </span>
                         <span className="badge badge-neutral">
-                          {server.authType === 'privateKey' ? '私钥' : '密码'}
+                          {server.authType === 'privateKey'
+                            ? t(locale, 'servers.authKey')
+                            : t(locale, 'servers.authPassword')}
                         </span>
                         {!server.aiEnabled && (
-                          <span className="badge badge-danger">AI 已禁用</span>
+                          <span className="badge badge-danger">
+                            {t(locale, 'servers.aiDisabledBadge')}
+                          </span>
                         )}
                       </div>
                       <div className="server-endpoint">
@@ -181,7 +192,11 @@ export const ServerList: React.FC<ServerListProps> = ({
 
                     <label
                       className="ai-toggle"
-                      title={server.aiEnabled ? 'AI 已启用，点击禁用' : 'AI 已禁用，点击启用'}
+                      title={
+                        server.aiEnabled
+                          ? t(locale, 'servers.aiToggleDisable')
+                          : t(locale, 'servers.aiToggleEnable')
+                      }
                     >
                       <span>AI</span>
                       <input
@@ -201,7 +216,11 @@ export const ServerList: React.FC<ServerListProps> = ({
                   {(server.tags.length > 0 || server.defaultCwd) && (
                     <div className="server-meta-row">
                       {server.defaultCwd && (
-                        <span className="tag-chip" style={{ fontFamily: 'var(--font-code)' }} title="默认工作目录">
+                        <span
+                          className="tag-chip"
+                          style={{ fontFamily: 'var(--font-code)' }}
+                          title={t(locale, 'servers.defaultCwdTitle')}
+                        >
                           {server.defaultCwd}
                         </span>
                       )}
@@ -218,18 +237,24 @@ export const ServerList: React.FC<ServerListProps> = ({
                       <div className="test-feedback-top">
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                           {testState.status === 'testing' && <span className="spinner" />}
-                          {testState.status === 'testing' && '正在测试 SSH 连通性...'}
+                          {testState.status === 'testing' && t(locale, 'servers.testing')}
                           {testState.status === 'ok' &&
-                            `连接成功 (${testState.result?.latencyMs ?? 0} ms)`}
+                            t(locale, 'servers.testOk', { ms: testState.result?.latencyMs ?? 0 })}
                           {testState.status === 'fail' &&
-                            `连接失败：${testState.error || testState.result?.error || testState.result?.message || '未知错误'}`}
+                            t(locale, 'servers.testFail', {
+                              error:
+                                testState.error ||
+                                testState.result?.error ||
+                                testState.result?.message ||
+                                t(locale, 'err.unknown'),
+                            })}
                         </span>
                         {testState.status !== 'testing' && (
                           <button
                             type="button"
                             className="btn btn-xs btn-ghost"
                             onClick={() => onDismissTest(server.id)}
-                            aria-label="关闭测试结果"
+                            aria-label={t(locale, 'servers.dismissTestAria')}
                           >
                             ×
                           </button>
@@ -260,7 +285,7 @@ export const ServerList: React.FC<ServerListProps> = ({
                           <polyline points="4 17 10 11 4 5" />
                           <line x1="12" y1="19" x2="20" y2="19" />
                         </svg>
-                        进入终端
+                        {t(locale, 'servers.openConsole')}
                       </button>
                       <button
                         type="button"
@@ -269,7 +294,7 @@ export const ServerList: React.FC<ServerListProps> = ({
                         disabled={isTesting}
                       >
                         {isTesting ? <span className="spinner" /> : null}
-                        测试连接
+                        {t(locale, 'servers.testConnection')}
                       </button>
                     </div>
 
@@ -282,7 +307,7 @@ export const ServerList: React.FC<ServerListProps> = ({
                             onClick={() => void handleConfirmDelete(server.id)}
                             disabled={isDeleting}
                           >
-                            {isDeleting ? <span className="spinner" /> : '确认删除'}
+                            {isDeleting ? <span className="spinner" /> : t(locale, 'servers.confirmDelete')}
                           </button>
                           <button
                             type="button"
@@ -290,7 +315,7 @@ export const ServerList: React.FC<ServerListProps> = ({
                             onClick={() => setConfirmDeleteId(null)}
                             disabled={isDeleting}
                           >
-                            取消
+                            {t(locale, 'servers.cancel')}
                           </button>
                         </>
                       ) : (
@@ -300,7 +325,7 @@ export const ServerList: React.FC<ServerListProps> = ({
                             className="btn btn-xs"
                             onClick={() => onEdit(server)}
                           >
-                            编辑
+                            {t(locale, 'servers.edit')}
                           </button>
                           <button
                             type="button"
@@ -308,7 +333,7 @@ export const ServerList: React.FC<ServerListProps> = ({
                             style={{ color: 'var(--text-danger)' }}
                             onClick={() => setConfirmDeleteId(server.id)}
                           >
-                            删除
+                            {t(locale, 'servers.delete')}
                           </button>
                         </>
                       )}

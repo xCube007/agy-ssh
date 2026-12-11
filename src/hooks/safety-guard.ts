@@ -256,7 +256,7 @@ export function evaluateHookPayload(rawStdin: string, dataDir?: string): HookOut
   if (evaluation.decision === 'deny' || evaluation.decision === 'force_ask') {
     const reason =
       evaluation.reason?.trim() ||
-      `服务器 "${server.alias}" 的安全策略拦截了 ${canonicalTool} 操作。`;
+      `Operation "${canonicalTool}" on server "${server.alias}" was blocked by safety policy / 服务器 "${server.alias}" 的安全策略拦截了 ${canonicalTool} 操作。`;
     return {
       decision: evaluation.decision,
       reason,

@@ -9,8 +9,10 @@ import {
   type ServerTestInput,
   type ServerTestResult,
 } from '../../shared/types';
+import { t, type MessageKey, type UiLocale } from '../i18n';
 
 export interface ServerFormModalProps {
+  locale: UiLocale;
   isOpen: boolean;
   mode: 'add' | 'edit';
   server?: ServerConfig | null;
@@ -22,25 +24,25 @@ export interface ServerFormModalProps {
 
 const PERMISSION_OPTIONS: Array<{
   value: PermissionMode;
-  title: string;
-  badge?: string;
-  desc: string;
+  titleKey: MessageKey;
+  badgeKey?: MessageKey;
+  descKey: MessageKey;
 }> = [
   {
     value: 'standard',
-    title: '标准模式',
-    badge: '推荐',
-    desc: '常规读写与诊断直接放行；命中高危命令或系统敏感目录写入时弹窗确认。',
+    titleKey: 'perm.standardTitle',
+    badgeKey: 'perm.recommended',
+    descKey: 'perm.standardDesc',
   },
   {
     value: 'readonly',
-    title: '只读模式',
-    desc: '仅允许 AI 执行查询和文件读取；服务端硬拒绝所有写入、上传与变更命令。',
+    titleKey: 'perm.readonlyTitle',
+    descKey: 'perm.readonlyDesc',
   },
   {
     value: 'permissive',
-    title: '宽松模式',
-    desc: '允许 AI 直接执行所有命令与文件操作，不做高危命令确认拦截。',
+    titleKey: 'perm.permissiveTitle',
+    descKey: 'perm.permissiveDesc',
   },
 ];
 
@@ -81,6 +83,7 @@ const EyeOffIcon: React.FC = () => (
 );
 
 export const ServerFormModal: React.FC<ServerFormModalProps> = ({
+  locale,
   isOpen,
   mode,
   server,
@@ -196,15 +199,15 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
   };
 
   const validateBasic = (): string | null => {
-    if (!alias.trim()) return '请输入服务器别名（如 prod-web）。';
-    if (!host.trim()) return '请输入主机地址或 IP。';
-    if (parsePort() === null) return '端口必须是 1 到 65535 之间的整数。';
-    if (!username.trim()) return '请输入 SSH 用户名。';
+    if (!alias.trim()) return t(locale, 'modal.errAliasRequired');
+    if (!host.trim()) return t(locale, 'modal.errHostRequired');
+    if (parsePort() === null) return t(locale, 'modal.errPortInvalid');
+    if (!username.trim()) return t(locale, 'modal.errUsernameRequired');
     if (authType === 'privateKey' && !privateKeyPath.trim()) {
-      return '请输入本地私钥文件路径（如 ~/.ssh/id_ed25519）。';
+      return t(locale, 'modal.errKeyPathRequired');
     }
     if (authType === 'password' && mode === 'add' && !password) {
-      return '密码认证模式下请输入登录密码。';
+      return t(locale, 'modal.errPasswordRequired');
     }
     return null;
   };
@@ -258,7 +261,7 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
     const parsedPort = parsePort() ?? DEFAULT_SSH_PORT;
     const tags = tagsText
       .split(/[,，\s]+/)
-      .map((t) => t.trim())
+      .map((tag) => tag.trim())
       .filter(Boolean);
 
     const payload: ServerSaveInput = {
@@ -309,14 +312,16 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
       <form className="modal-dialog" onSubmit={(e) => void handleSubmit(e)}>
         <div className="modal-header">
           <h2 id="server-modal-title" className="modal-title">
-            {mode === 'edit' ? `编辑服务器 · ${server?.alias ?? ''}` : '添加 SSH 服务器'}
+            {mode === 'edit'
+              ? t(locale, 'modal.editTitle', { alias: server?.alias ?? '' })
+              : t(locale, 'modal.addTitle')}
           </h2>
           <button
             type="button"
             className="btn btn-xs btn-ghost"
             onClick={onClose}
             disabled={saving}
-            aria-label="关闭弹窗"
+            aria-label={t(locale, 'modal.closeAria')}
           >
             ✕
           </button>
@@ -328,27 +333,27 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
               <rect x="3" y="11" width="18" height="11" rx="2" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
-            <span>密码与私钥口令仅通过加密通道写入本地加密库，AI 对话永远无法读取明文凭据。</span>
+            <span>{t(locale, 'modal.securityNote')}</span>
           </div>
 
           <div className="form-grid-2 form-grid-host">
             <div className="form-field">
               <label className="form-label" htmlFor="srv-host">
-                主机地址 *
+                {t(locale, 'modal.hostLabel')}
               </label>
               <input
                 id="srv-host"
                 className="input input-mono"
                 value={host}
                 onChange={(e) => handleHostChange(e.target.value)}
-                placeholder="192.168.1.10 或 example.com"
+                placeholder={t(locale, 'modal.hostPlaceholder')}
                 autoFocus
               />
             </div>
 
             <div className="form-field">
               <label className="form-label" htmlFor="srv-port">
-                端口
+                {t(locale, 'modal.portLabel')}
               </label>
               <input
                 id="srv-port"
@@ -365,9 +370,9 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
           <div className="form-grid-2">
             <div className="form-field">
               <label className="form-label" htmlFor="srv-alias">
-                <span>别名 *</span>
+                <span>{t(locale, 'modal.aliasLabel')}</span>
                 {aliasAutoSync && host.trim() !== '' && (
-                  <span className="form-hint">随主机自动同步</span>
+                  <span className="form-hint">{t(locale, 'modal.aliasAutoSyncHint')}</span>
                 )}
               </label>
               <input
@@ -375,40 +380,40 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
                 className="input"
                 value={alias}
                 onChange={(e) => handleAliasChange(e.target.value)}
-                placeholder="例如 prod-web（默认同主机）"
+                placeholder={t(locale, 'modal.aliasPlaceholder')}
               />
             </div>
 
             <div className="form-field">
               <label className="form-label" htmlFor="srv-user">
-                用户名 *
+                {t(locale, 'modal.usernameLabel')}
               </label>
               <input
                 id="srv-user"
                 className="input input-mono"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="root / ubuntu"
+                placeholder={t(locale, 'modal.usernamePlaceholder')}
               />
             </div>
           </div>
 
           <div className="form-field">
-            <span className="form-label">认证方式</span>
-            <div className="segmented" role="tablist" aria-label="认证方式">
+            <span className="form-label">{t(locale, 'modal.authLabel')}</span>
+            <div className="segmented" role="tablist" aria-label={t(locale, 'modal.authAria')}>
               <button
                 type="button"
                 className={`segmented-btn ${authType === 'password' ? 'active' : ''}`}
                 onClick={() => setAuthType('password')}
               >
-                密码认证
+                {t(locale, 'modal.authPasswordTab')}
               </button>
               <button
                 type="button"
                 className={`segmented-btn ${authType === 'privateKey' ? 'active' : ''}`}
                 onClick={() => setAuthType('privateKey')}
               >
-                私钥文件
+                {t(locale, 'modal.authKeyTab')}
               </button>
             </div>
           </div>
@@ -416,8 +421,12 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
           {authType === 'password' ? (
             <div className="form-field">
               <label className="form-label" htmlFor="srv-password">
-                <span>登录密码 {mode === 'add' ? '*' : ''}</span>
-                {isEditWithSavedPassword && <span className="badge badge-success">已加密保存</span>}
+                <span>
+                  {t(locale, 'modal.passwordLabel')} {mode === 'add' ? '*' : ''}
+                </span>
+                {isEditWithSavedPassword && (
+                  <span className="badge badge-success">{t(locale, 'modal.savedBadge')}</span>
+                )}
               </label>
               <div className="password-wrap">
                 <input
@@ -426,15 +435,27 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
                   className="input input-mono"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isEditWithSavedPassword ? '留空保持原密码不变' : '输入 SSH 登录密码'}
+                  placeholder={
+                    isEditWithSavedPassword
+                      ? t(locale, 'modal.passwordKeepPlaceholder')
+                      : t(locale, 'modal.passwordInputPlaceholder')
+                  }
                   autoComplete="new-password"
                 />
                 <button
                   type="button"
                   className="password-toggle"
                   onClick={() => setShowPassword((v) => !v)}
-                  title={showPassword ? '隐藏密码' : '显示密码'}
-                  aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                  title={
+                    showPassword
+                      ? t(locale, 'modal.hidePasswordAria')
+                      : t(locale, 'modal.showPasswordAria')
+                  }
+                  aria-label={
+                    showPassword
+                      ? t(locale, 'modal.hidePasswordAria')
+                      : t(locale, 'modal.showPasswordAria')
+                  }
                   aria-pressed={showPassword}
                 >
                   {showPassword ? <EyeOffIcon /> : <EyeIcon />}
@@ -445,22 +466,22 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
             <>
               <div className="form-field">
                 <label className="form-label" htmlFor="srv-keypath">
-                  私钥文件路径 *
+                  {t(locale, 'modal.keyPathLabel')}
                 </label>
                 <input
                   id="srv-keypath"
                   className="input input-mono"
                   value={privateKeyPath}
                   onChange={(e) => setPrivateKeyPath(e.target.value)}
-                  placeholder="~/.ssh/id_ed25519"
+                  placeholder={t(locale, 'modal.keyPathPlaceholder')}
                 />
               </div>
 
               <div className="form-field">
                 <label className="form-label" htmlFor="srv-passphrase">
-                  <span>私钥口令（可选）</span>
+                  <span>{t(locale, 'modal.passphraseLabel')}</span>
                   {isEditWithSavedPassphrase && !clearPassphrase && (
-                    <span className="badge badge-success">已加密保存</span>
+                    <span className="badge badge-success">{t(locale, 'modal.savedBadge')}</span>
                   )}
                 </label>
                 <div className="password-wrap">
@@ -471,7 +492,11 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
                     value={passphrase}
                     disabled={clearPassphrase}
                     onChange={(e) => setPassphrase(e.target.value)}
-                    placeholder={isEditWithSavedPassphrase ? '留空保持原密码不变' : '如私钥无口令可留空'}
+                    placeholder={
+                      isEditWithSavedPassphrase
+                        ? t(locale, 'modal.passphraseKeepPlaceholder')
+                        : t(locale, 'modal.passphraseInputPlaceholder')
+                    }
                     autoComplete="new-password"
                   />
                   <button
@@ -479,8 +504,16 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
                     className="password-toggle"
                     onClick={() => setShowPassphrase((v) => !v)}
                     disabled={clearPassphrase}
-                    title={showPassphrase ? '隐藏口令' : '显示口令'}
-                    aria-label={showPassphrase ? '隐藏口令' : '显示口令'}
+                    title={
+                      showPassphrase
+                        ? t(locale, 'modal.hidePassphraseAria')
+                        : t(locale, 'modal.showPassphraseAria')
+                    }
+                    aria-label={
+                      showPassphrase
+                        ? t(locale, 'modal.hidePassphraseAria')
+                        : t(locale, 'modal.showPassphraseAria')
+                    }
                     aria-pressed={showPassphrase}
                   >
                     {showPassphrase ? <EyeOffIcon /> : <EyeIcon />}
@@ -496,7 +529,7 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
                         if (e.target.checked) setPassphrase('');
                       }}
                     />
-                    <span>清除已保存的私钥口令</span>
+                    <span>{t(locale, 'modal.clearPassphrase')}</span>
                   </label>
                 )}
               </div>
@@ -504,7 +537,7 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
           )}
 
           <div className="form-field">
-            <span className="form-label">AI 安全权限模式</span>
+            <span className="form-label">{t(locale, 'modal.permissionLabel')}</span>
             <div className="perm-options">
               {PERMISSION_OPTIONS.map((opt) => (
                 <label
@@ -520,10 +553,12 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
                   />
                   <div>
                     <div className="perm-card-title">
-                      <span>{opt.title}</span>
-                      {opt.badge && <span className="badge badge-info">{opt.badge}</span>}
+                      <span>{t(locale, opt.titleKey)}</span>
+                      {opt.badgeKey && (
+                        <span className="badge badge-info">{t(locale, opt.badgeKey)}</span>
+                      )}
                     </div>
-                    <div className="perm-card-desc">{opt.desc}</div>
+                    <div className="perm-card-desc">{t(locale, opt.descKey)}</div>
                   </div>
                 </label>
               ))}
@@ -536,40 +571,43 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
               checked={aiEnabled}
               onChange={(e) => setAiEnabled(e.target.checked)}
             />
-            <span>允许 AI 在对话中操作此服务器（关闭后仅可在本终端手动操作）</span>
+            <span>{t(locale, 'modal.aiEnabledLabel')}</span>
           </label>
 
           <div className="form-grid-2">
             <div className="form-field">
               <label className="form-label" htmlFor="srv-cwd">
-                默认工作目录 <span className="form-hint">可选</span>
+                {t(locale, 'modal.defaultCwdLabel')}{' '}
+                <span className="form-hint">{t(locale, 'modal.optionalHint')}</span>
               </label>
               <input
                 id="srv-cwd"
                 className="input input-mono"
                 value={defaultCwd}
                 onChange={(e) => setDefaultCwd(e.target.value)}
-                placeholder="~ 或 /var/www/app"
+                placeholder={t(locale, 'modal.defaultCwdPlaceholder')}
               />
             </div>
 
             <div className="form-field">
               <label className="form-label" htmlFor="srv-tags">
-                标签 <span className="form-hint">逗号分隔</span>
+                {t(locale, 'modal.tagsLabel')}{' '}
+                <span className="form-hint">{t(locale, 'modal.tagsHint')}</span>
               </label>
               <input
                 id="srv-tags"
                 className="input"
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
-                placeholder="prod, web, nginx"
+                placeholder={t(locale, 'modal.tagsPlaceholder')}
               />
             </div>
           </div>
 
           <div className="form-field">
             <label className="form-label" htmlFor="srv-desc">
-              备注说明 <span className="form-hint">可选</span>
+              {t(locale, 'modal.descLabel')}{' '}
+              <span className="form-hint">{t(locale, 'modal.optionalHint')}</span>
             </label>
             <textarea
               id="srv-desc"
@@ -577,7 +615,7 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="例如：生产环境 Nginx + API 网关主机"
+              placeholder={t(locale, 'modal.descPlaceholder')}
             />
           </div>
 
@@ -586,8 +624,10 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
               <div className="test-feedback-top">
                 <span>
                   {testResult.ok
-                    ? `连接测试成功 (${testResult.latencyMs} ms)`
-                    : `连接测试失败：${testResult.error || testResult.message}`}
+                    ? t(locale, 'modal.testSuccess', { ms: testResult.latencyMs })
+                    : t(locale, 'modal.testFailed', {
+                        error: testResult.error || testResult.message,
+                      })}
                 </span>
               </div>
               {testResult.ok && testResult.systemInfo && (
@@ -619,16 +659,16 @@ export const ServerFormModal: React.FC<ServerFormModalProps> = ({
             disabled={testing || saving}
           >
             {testing ? <span className="spinner" /> : null}
-            测试连接
+            {t(locale, 'modal.testBtn')}
           </button>
 
           <div className="action-group">
             <button type="button" className="btn btn-sm" onClick={onClose} disabled={saving}>
-              取消
+              {t(locale, 'servers.cancel')}
             </button>
             <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>
               {saving ? <span className="spinner" /> : null}
-              {mode === 'edit' ? '保存修改' : '添加服务器'}
+              {mode === 'edit' ? t(locale, 'modal.saveChanges') : t(locale, 'modal.addSubmit')}
             </button>
           </div>
         </div>

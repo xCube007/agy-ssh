@@ -250,60 +250,60 @@ const STANDARD_HIGH_RISK_RULES: HighRiskRule[] = [
   {
     pattern:
       /(?:^|[;&|\s(])(?:sudo\s+)?rm\s+(?:[^\n;&|]*\s)?(?:-[a-zA-Z]*[rR][a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*[rR][a-zA-Z]*|(?:--recursive\b[^\n;&|]*--force\b|--force\b[^\n;&|]*--recursive\b)|(?:-[a-zA-Z]*[rR]\b[^\n;&|]*-[a-zA-Z]*f\b|-[a-zA-Z]*f\b[^\n;&|]*-[a-zA-Z]*[rR]\b))(?:\s|$)/,
-    label: '递归强制删除命令 (rm -rf)',
+    label: 'recursive force delete (rm -rf) / 递归强制删除命令 (rm -rf)',
   },
   {
     pattern:
       /(?:^|[;&|\s(])(?:sudo\s+)?(?:reboot|shutdown|poweroff|halt|telinit\s+[06]|init\s+[06]|systemctl\s+(?:reboot|poweroff|halt))(?:\s|$|[;&|])/,
-    label: '系统关机或重启命令',
+    label: 'system shutdown or reboot / 系统关机或重启命令',
   },
   {
     pattern:
       /(?:^|[;&|\s(])(?:sudo\s+)?(?:mkfs(?:\.[a-z0-9]+)?|fdisk|sfdisk|gdisk|parted|wipefs|shred)\b/,
-    label: '磁盘格式化或分区破坏命令',
+    label: 'disk formatting or partition tool / 磁盘格式化或分区破坏命令',
   },
   {
     pattern: /(?:^|[;&|\s(])(?:sudo\s+)?dd\s+[^\n;&|]*\bif=/,
-    label: '底层块设备写入命令 (dd if=)',
+    label: 'raw block device write (dd if=) / 底层块设备写入命令 (dd if=)',
   },
   {
     pattern: />+\s*\/dev\/(?!null\b|zero\b|stdout\b|stderr\b|fd\/[12]\b)\S+/,
-    label: '直接重定向写入设备文件 (> /dev/...)',
+    label: 'direct redirection to device file (> /dev/...) / 直接重定向写入设备文件 (> /dev/...)',
   },
   {
     pattern:
       /(?:^|[;&|\s(])(?:sudo\s+)?chmod\s+(?:[^\n;&|]*(?:-R|--recursive)[^\n;&|]*\b0?777\b|[^\n;&|]*\b0?777\b[^\n;&|]*(?:-R|--recursive))/,
-    label: '大范围开放全部权限命令 (chmod -R 777)',
+    label: 'recursive world-writable permissions (chmod -R 777) / 大范围开放全部权限命令 (chmod -R 777)',
   },
   {
     pattern:
       /(?:^|[;&|\s(])(?:sudo\s+)?chown\s+[^\n;&|]*(?:-R|--recursive)[^\n;&|]*\s+\/(?:\s|$|etc|usr|var|boot|bin|sbin|lib|root)(?:\/|\s|$)/,
-    label: '系统根目录属主递归修改命令 (chown -R)',
+    label: 'recursive ownership change on system root (chown -R) / 系统根目录属主递归修改命令 (chown -R)',
   },
   {
     pattern:
       /(?:^|[;&|\s(])(?:sudo\s+)?(?:systemctl\s+(?:stop|disable|mask)\b|service\s+\S+\s+stop\b)/,
-    label: '系统服务停止或禁用命令',
+    label: 'stopping or disabling system service / 系统服务停止或禁用命令',
   },
   {
     pattern:
       /\b(?:DROP\s+(?:DATABASE|TABLE|SCHEMA)|TRUNCATE\s+TABLE|FLUSHALL|FLUSHDB)\b/i,
-    label: '数据库破坏性删除命令',
+    label: 'destructive database statement / 数据库破坏性删除命令',
   },
   {
     pattern:
       /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:\/(?:usr\/)?bin\/)?(?:ba|z|da|a|k|c)?sh\b/,
-    label: '管道执行远程脚本 (curl/wget | sh)',
+    label: 'piping remote script to shell (curl/wget | sh) / 管道执行远程脚本 (curl/wget | sh)',
   },
   {
     pattern:
       /(?:^|[;&|\s(])(?:sudo\s+)?(?:iptables\s+[^\n;&|]*(?:-F|--flush|-X)\b|ufw\s+(?:disable|reset)\b)/,
-    label: '防火墙清空或禁用命令',
+    label: 'flushing or disabling firewall / 防火墙清空或禁用命令',
   },
   {
     pattern:
       /(?:^|[;&|\s(])(?:sudo\s+)?(?:killall\s+-9\b|pkill\s+-9\b)|:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;/,
-    label: '强制批量终止进程或高危 Shell 炸弹',
+    label: 'mass force-kill or fork bomb / 强制批量终止进程或高危 Shell 炸弹',
   },
 ];
 
@@ -577,11 +577,11 @@ function findReadonlyViolationInSegment(segment: string): string | null {
   const args = tokens.slice(1);
 
   if (cmd.startsWith('mkfs.')) {
-    return `命令 "${cmd}" 属于磁盘写入/格式化操作`;
+    return `disk formatting command "${cmd}" / 磁盘写入或格式化操作 "${cmd}"`;
   }
 
   if (ALWAYS_MUTATING_COMMANDS.has(cmd)) {
-    return `命令 "${cmd}" 属于修改或执行类操作`;
+    return `mutating command "${cmd}" / 修改或执行类操作 "${cmd}"`;
   }
 
   if (cmd === 'xargs') {
@@ -602,10 +602,10 @@ function findReadonlyViolationInSegment(segment: string): string | null {
   if (cmd === 'sed') {
     for (const a of args) {
       if (a === '--in-place' || a.startsWith('--in-place=')) {
-        return 'sed --in-place 会原地修改文件';
+        return 'sed --in-place modifies files / sed --in-place 会原地修改文件';
       }
       if (/^-[a-zA-Z]*i/.test(a)) {
-        return 'sed -i 会原地修改文件';
+        return 'sed -i modifies files / sed -i 会原地修改文件';
       }
     }
     return null;
@@ -625,7 +625,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
           '-fls',
         ].includes(a)
       ) {
-        return `find ${a} 可能修改或删除文件`;
+        return `find ${a} can modify or delete files / find ${a} 可能修改或删除文件`;
       }
     }
     return null;
@@ -634,7 +634,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
   if (cmd === 'systemctl') {
     const sub = args.find((a) => !a.startsWith('-'))?.toLowerCase();
     if (sub && !SYSTEMCTL_READONLY_SUBCOMMANDS.has(sub)) {
-      return `systemctl ${sub} 会变更服务或系统状态`;
+      return `systemctl ${sub} mutates service state / systemctl ${sub} 会变更服务或系统状态`;
     }
     return null;
   }
@@ -643,7 +643,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
     const positional = args.filter((a) => !a.startsWith('-'));
     const action = positional[1]?.toLowerCase();
     if (action && action !== 'status' && action !== '--status-all') {
-      return `service ${positional[0] ?? ''} ${action} 会变更服务状态`;
+      return `service ${positional[0] ?? ''} ${action} mutates service state / 会变更服务状态`;
     }
     return null;
   }
@@ -660,19 +660,19 @@ function findReadonlyViolationInSegment(segment: string): string | null {
           composeSub,
         )
       ) {
-        return `${cmd} compose ${composeSub} 属于变更操作`;
+        return `${cmd} compose ${composeSub} is a mutating operation / 属于变更操作`;
       }
       return null;
     }
     if (sub === 'network' || sub === 'volume' || sub === 'image' || sub === 'container') {
       const sub2 = positional[1]?.toLowerCase();
       if (sub2 && !['ls', 'list', 'inspect'].includes(sub2)) {
-        return `${cmd} ${sub} ${sub2} 属于变更操作`;
+        return `${cmd} ${sub} ${sub2} is a mutating operation / 属于变更操作`;
       }
       return null;
     }
     if (DOCKER_MUTATING_SUBCOMMANDS.has(sub) || !DOCKER_READONLY_SUBCOMMANDS.has(sub)) {
-      return `${cmd} ${sub} 属于容器变更或交互操作`;
+      return `${cmd} ${sub} is a container mutation or exec action / 属于容器变更或交互操作`;
     }
     return null;
   }
@@ -680,7 +680,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
   if (cmd === 'docker-compose') {
     const sub = args.find((a) => !a.startsWith('-'))?.toLowerCase();
     if (sub && !['ps', 'logs', 'config', 'images', 'top', 'version'].includes(sub)) {
-      return `docker-compose ${sub} 属于变更操作`;
+      return `docker-compose ${sub} is a mutating operation / 属于变更操作`;
     }
     return null;
   }
@@ -696,20 +696,20 @@ function findReadonlyViolationInSegment(segment: string): string | null {
     }
     const sub = positional[0]?.toLowerCase();
     if (sub && GIT_MUTATING_SUBCOMMANDS.has(sub)) {
-      return `git ${sub} 会修改仓库或工作区`;
+      return `git ${sub} modifies repository state / 会修改仓库或工作区`;
     }
     if (
       (sub === 'branch' || sub === 'tag') &&
       args.some((a) => ['-d', '-D', '-m', '-M', '--delete', '--move'].includes(a))
     ) {
-      return `git ${sub} 包含删除或重命名参数`;
+      return `git ${sub} includes delete/move flags / 包含删除或重命名参数`;
     }
     return null;
   }
 
   if (cmd === 'crontab') {
     if (!args.includes('-l')) {
-      return 'crontab 非 -l 操作会修改定时任务';
+      return 'crontab without -l modifies scheduled jobs / crontab 非 -l 操作会修改定时任务';
     }
     return null;
   }
@@ -717,7 +717,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
   if (cmd === 'kubectl') {
     const sub = args.find((a) => !a.startsWith('-'))?.toLowerCase();
     if (sub && KUBECTL_MUTATING_SUBCOMMANDS.has(sub)) {
-      return `kubectl ${sub} 会变更集群资源`;
+      return `kubectl ${sub} mutates cluster resources / 会变更集群资源`;
     }
     return null;
   }
@@ -735,7 +735,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
       /^[a-zA-Z]*[xc]/.test(args[0] ?? '')
     ) {
       if (!joined.includes('-t') && !joined.includes('--list')) {
-        return 'tar 打包或解压操作会写入磁盘';
+        return 'tar create/extract writes to disk / tar 打包或解压操作会写入磁盘';
       }
     }
     return null;
@@ -747,12 +747,12 @@ function findReadonlyViolationInSegment(segment: string): string | null {
       if (
         ['-o', '--output', '-O', '--remote-name', '-d', '--data', '--data-raw', '--data-binary', '--data-urlencode', '-F', '--form', '-T', '--upload-file'].includes(a)
       ) {
-        return `curl ${a} 会写入本地文件或提交变更请求`;
+        return `curl ${a} writes files or sends mutating payload / 会写入本地文件或提交变更请求`;
       }
       if ((a === '-X' || a === '--request') && args[i + 1]) {
         const method = args[i + 1].toUpperCase();
         if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
-          return `curl -X ${method} 属于非只读请求`;
+          return `curl -X ${method} is a non-read-only HTTP request / 属于非只读请求`;
         }
       }
     }
@@ -765,7 +765,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
       args.includes('-qO-') ||
       (args.includes('-O') && args[args.indexOf('-O') + 1] === '-');
     if (!isStdout) {
-      return 'wget 默认会将文件下载写入磁盘';
+      return 'wget writes downloaded files to disk / wget 默认会将文件下载写入磁盘';
     }
     return null;
   }
@@ -773,7 +773,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
   if (cmd === 'iptables' || cmd === 'ip6tables') {
     const hasReadOnlyFlag = args.some((a) => ['-L', '-S', '--list', '--list-rules'].includes(a));
     if (!hasReadOnlyFlag) {
-      return `${cmd} 非查看操作会修改防火墙规则`;
+      return `${cmd} mutates firewall rules / 非查看操作会修改防火墙规则`;
     }
     return null;
   }
@@ -781,7 +781,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
   if (cmd === 'ufw') {
     const sub = args.find((a) => !a.startsWith('-'))?.toLowerCase();
     if (sub && sub !== 'status') {
-      return `ufw ${sub} 会修改防火墙配置`;
+      return `ufw ${sub} modifies firewall config / 会修改防火墙配置`;
     }
     return null;
   }
@@ -796,7 +796,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
         a.startsWith('--zone='),
     );
     if (!isReadonly) {
-      return 'firewall-cmd 包含非只读防火墙修改参数';
+      return 'firewall-cmd includes mutating flags / 包含非只读防火墙修改参数';
     }
     return null;
   }
@@ -804,7 +804,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
   if (cmd === 'pm2') {
     const sub = args.find((a) => !a.startsWith('-'))?.toLowerCase();
     if (sub && !['ls', 'list', 'status', 'show', 'describe', 'logs', 'info'].includes(sub)) {
-      return `pm2 ${sub} 会变更进程状态`;
+      return `pm2 ${sub} mutates process state / 会变更进程状态`;
     }
     return null;
   }
@@ -817,7 +817,7 @@ function findReadonlyViolationInSegment(segment: string): string | null {
     cmd === 'ruby'
   ) {
     if (args.some((a) => ['-c', '-e', '-i'].includes(a))) {
-      return `${cmd} 执行内联脚本在只读模式下被禁止`;
+      return `inline ${cmd} script is blocked in read-only mode / ${cmd} 执行内联脚本在只读模式下被禁止`;
     }
   }
 
@@ -829,7 +829,7 @@ function checkReadonlyCommand(command: string): string | null {
   if (!trimmed) return null;
 
   if (hasUnsafeOutputRedirection(trimmed)) {
-    return '命令包含文件写入重定向（> / >>）';
+    return 'file output redirection (> / >>) / 命令包含文件写入重定向（> / >>）';
   }
 
   if (
@@ -837,7 +837,7 @@ function checkReadonlyCommand(command: string): string | null {
       trimmed,
     )
   ) {
-    return '命令包含数据库写/删语句';
+    return 'database write/delete statement / 命令包含数据库写/删语句';
   }
 
   const segments = splitShellSegments(trimmed);
@@ -870,14 +870,14 @@ export function evaluateOperationPolicy(
   if (!server.aiEnabled) {
     return {
       decision: 'deny',
-      reason: `服务器 "${server.alias}" 已禁用 AI 操作（aiEnabled=false）。请在 SSH Manager 面板中开启 AI 权限或使用内置终端手动执行。`,
+      reason: `AI access is disabled for server "${server.alias}" (aiEnabled=false). Enable AI access in SSH Manager or use the Console tab manually. / 服务器 "${server.alias}" 已禁用 AI 操作（aiEnabled=false），请在 SSH Manager 面板中开启 AI 权限或使用内置终端手动执行。`,
     };
   }
 
   if (server.permissionMode === 'permissive') {
     return {
       decision: 'allow',
-      reason: `服务器 "${server.alias}" 处于宽松模式 (permissive)，允许执行。`,
+      reason: `Permissive mode on "${server.alias}": operation allowed. / 服务器 "${server.alias}" 处于宽松模式 (permissive)，允许执行。`,
     };
   }
 
@@ -885,7 +885,7 @@ export function evaluateOperationPolicy(
     if (WRITE_TOOLS.has(toolName)) {
       return {
         decision: 'deny',
-        reason: `服务器 "${server.alias}" 处于只读模式 (readonly)，禁止执行文件写入或上传（${toolName}）。`,
+        reason: `Read-only server "${server.alias}" does not allow write/upload operations (${toolName}). / 服务器 "${server.alias}" 处于只读模式 (readonly)，禁止执行文件写入或上传（${toolName}）。`,
       };
     }
 
@@ -894,18 +894,18 @@ export function evaluateOperationPolicy(
       if (violation) {
         return {
           decision: 'deny',
-          reason: `服务器 "${server.alias}" 处于只读模式 (readonly)，已拦截非只读命令：${violation}。`,
+          reason: `Read-only server "${server.alias}" blocked non-read-only command (${violation}). / 服务器 "${server.alias}" 处于只读模式 (readonly)，已拦截非只读命令。`,
         };
       }
       return {
         decision: 'allow',
-        reason: `服务器 "${server.alias}" 只读模式：允许只读查询命令。`,
+        reason: `Read-only server "${server.alias}": read-only command allowed. / 服务器 "${server.alias}" 只读模式：允许只读查询命令。`,
       };
     }
 
     return {
       decision: 'allow',
-      reason: `服务器 "${server.alias}" 只读模式：允许只读工具 ${toolName}。`,
+      reason: `Read-only server "${server.alias}": read-only tool ${toolName} allowed. / 服务器 "${server.alias}" 只读模式：允许只读工具 ${toolName}。`,
     };
   }
 
@@ -914,12 +914,12 @@ export function evaluateOperationPolicy(
     if (isSensitiveRemotePath(remotePath)) {
       return {
         decision: 'force_ask',
-        reason: `服务器 "${server.alias}" 处于标准模式：目标路径 "${remotePath}" 属于系统敏感目录，需要确认后才允许写入或上传。`,
+        reason: `Standard mode on "${server.alias}": target path "${remotePath}" is in a sensitive system directory and requires confirmation. / 服务器 "${server.alias}" 标准模式：目标路径 "${remotePath}" 属于系统敏感目录，需要确认后才允许写入或上传。`,
       };
     }
     return {
       decision: 'allow',
-      reason: `服务器 "${server.alias}" 标准模式：允许向常规路径执行 ${toolName}。`,
+      reason: `Standard mode on "${server.alias}": ${toolName} to regular path allowed. / 服务器 "${server.alias}" 标准模式：允许向常规路径执行 ${toolName}。`,
     };
   }
 
@@ -928,17 +928,17 @@ export function evaluateOperationPolicy(
     if (risk) {
       return {
         decision: 'force_ask',
-        reason: `服务器 "${server.alias}" 处于标准模式：检测到高危操作（${risk}），需要人工确认后执行。`,
+        reason: `Standard mode on "${server.alias}": high-risk command requires confirmation (${risk}). / 服务器 "${server.alias}" 标准模式：检测到高危操作，需要人工确认后执行。`,
       };
     }
     return {
       decision: 'allow',
-      reason: `服务器 "${server.alias}" 标准模式：常规命令允许执行。`,
+      reason: `Standard mode on "${server.alias}": routine command allowed. / 服务器 "${server.alias}" 标准模式：常规命令允许执行。`,
     };
   }
 
   return {
     decision: 'allow',
-    reason: `服务器 "${server.alias}" 标准模式：允许执行 ${toolName}。`,
+    reason: `Standard mode on "${server.alias}": ${toolName} allowed. / 服务器 "${server.alias}" 标准模式：允许执行 ${toolName}。`,
   };
 }

@@ -11,7 +11,7 @@
 [功能](#功能) · [界面](#界面) · [安装](#安装) · [安全机制](#安全机制) · [AI 工具](#ai-工具) · [常见问题](#常见问题)
 
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-2563eb)](#许可证)
-[![npm](https://img.shields.io/badge/npm%20package-v0.1.0-22c55e)](https://www.npmjs.com/package/agy-ssh)
+[![npm](https://img.shields.io/badge/npm%20package-v0.1.1-22c55e)](https://www.npmjs.com/package/agy-ssh)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933)](./package.json)
 [![Antigravity](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20MCP%20App-0ea5e9)](./plugin.json)
 [![MCP](https://img.shields.io/badge/MCP-SSH2%20%2B%20SFTP%20%2B%20PTY-6366f1)](#ai-工具)
@@ -31,11 +31,12 @@
 | **AI 对话直接运维** | 内置 `rules/AGENTS.md` 常驻规则与 `skills/ssh-ops` 运维指南，AI 可自动列出服务器、检测连通性、执行命令，以及通过 SFTP 浏览目录、读写文本文件、上传与下载本地/远程文件。需要录入凭据时自动拉起面板预填非敏感字段，绝不在聊天中索要密码。 |
 | **凭据隔离与加密存储** | 密码与私钥口令仅通过 `visibility: ["app"]` 专用接口写入并保存在加密文件 `secrets.enc.json`（AES-256-GCM 随机 IV），Windows 下主密钥受 DPAPI（`CurrentUser`）保护、macOS/Linux 使用 `0600` 权限落盘；**AI 模型永远无法读取任何明文凭据**。 |
 | **三级安全护栏** | 每台服务器独立配置 `宽松 (permissive)` / `标准 (standard)` / `只读 (readonly)` 与 `AI 开关`，通过 **`PreToolUse` Hook + MCP 服务端硬校验**双重防线拦截高危命令与越权写入。 |
+| **中英双语界面** | 自动跟随 Antigravity 宿主语言（`hostContext.locale`）在英文与简体中文间切换，顶部导航栏提供一键 `中 / EN` 语言切换按钮；安全确认拦截提示原生采用中英双语展示。 |
 | **操作审计时间线** | 自动记录所有 AI 与终端操作（环形保留最近 500 条），支持按来源（全部 / AI / 终端）与服务器筛选、刷新和清空。 |
 
 ## 界面
 
-`agy-ssh` 以单文件自包含 MCP App 形态运行，自动跟随 Antigravity 宿主的 **Light / Dark 主题**与配色变量，并自适应 **侧边栏（`aux_pane`）** 窄屏和 **左侧全局导航（`global`）** 宽屏两种布局：
+`agy-ssh` 以单文件自包含 MCP App 形态运行，自动跟随 Antigravity 宿主的 **Light / Dark 主题**与配色变量，自动检测宿主语言并支持顶部一键 **`中 / EN`** 切换，自适应 **侧边栏（`aux_pane`）** 窄屏和 **左侧全局导航（`global`）** 宽屏两种布局：
 
 1. **服务器（Servers）**：按名称、主机或标签检索服务器，直观查看认证方式、安全模式徽标和 AI 启用状态；支持一键切换 AI 开关、进入终端、测试连通性（行内展示耗时与 `uname` 信息）、编辑和二次确认删除。
 2. **终端（Console）**：顶部精简工具栏（服务器切换、实时连接状态灯、重连/断开、清屏，以及在侧边栏自动显示的「附加到对话」与「发给 AI 分析」按钮），下方终端画布 100% 占满剩余空间，零多余留白；支持 `Ctrl+Shift+C` / 选中后 `Ctrl+C` 复制、`Ctrl+Shift+V` 粘贴，未选中文本时 `Ctrl+C` 原样发送 `SIGINT`。

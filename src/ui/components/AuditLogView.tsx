@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import type { AuditEntry, AuditSource, ServerConfig } from '../../shared/types';
+import { t, type UiLocale } from '../i18n';
 
 export interface AuditLogViewProps {
+  locale: UiLocale;
   entries: AuditEntry[];
   servers: ServerConfig[];
   loading: boolean;
@@ -25,6 +27,7 @@ function formatAuditTime(iso: string): string {
 }
 
 export const AuditLogView: React.FC<AuditLogViewProps> = ({
+  locale,
   entries,
   servers,
   loading,
@@ -59,27 +62,27 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
       <div className="view-container">
         <div className="audit-filters">
           <div className="toolbar-left">
-            <div className="filter-pills" role="tablist" aria-label="按来源筛选">
+            <div className="filter-pills" role="tablist" aria-label={t(locale, 'audit.filterSourceAria')}>
               <button
                 type="button"
                 className={`filter-pill ${sourceFilter === 'all' ? 'active' : ''}`}
                 onClick={() => onSourceFilterChange('all')}
               >
-                全部
+                {t(locale, 'audit.filterAll')}
               </button>
               <button
                 type="button"
                 className={`filter-pill ${sourceFilter === 'ai' ? 'active' : ''}`}
                 onClick={() => onSourceFilterChange('ai')}
               >
-                AI
+                {t(locale, 'audit.filterAi')}
               </button>
               <button
                 type="button"
                 className={`filter-pill ${sourceFilter === 'console' ? 'active' : ''}`}
                 onClick={() => onSourceFilterChange('console')}
               >
-                终端
+                {t(locale, 'audit.filterConsole')}
               </button>
             </div>
 
@@ -91,9 +94,9 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
                 onServerFilterChange(e.target.value);
                 setConfirmClear(false);
               }}
-              aria-label="按服务器筛选"
+              aria-label={t(locale, 'audit.filterServerAria')}
             >
-              <option value="">全部服务器</option>
+              <option value="">{t(locale, 'audit.allServers')}</option>
               {servers.map((srv) => (
                 <option key={srv.id} value={srv.id}>
                   {srv.alias}
@@ -110,7 +113,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
               disabled={loading}
             >
               {loading ? <span className="spinner" /> : null}
-              刷新
+              {t(locale, 'audit.refresh')}
             </button>
 
             {confirmClear ? (
@@ -121,7 +124,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
                   onClick={() => void handleConfirmClear()}
                   disabled={clearing}
                 >
-                  {clearing ? <span className="spinner" /> : '确认清空'}
+                  {clearing ? <span className="spinner" /> : t(locale, 'audit.confirmClear')}
                 </button>
                 <button
                   type="button"
@@ -129,7 +132,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
                   onClick={() => setConfirmClear(false)}
                   disabled={clearing}
                 >
-                  取消
+                  {t(locale, 'audit.cancel')}
                 </button>
               </div>
             ) : (
@@ -139,7 +142,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
                 onClick={() => setConfirmClear(true)}
                 disabled={visibleEntries.length === 0}
               >
-                清空
+                {t(locale, 'audit.clear')}
               </button>
             )}
           </div>
@@ -153,10 +156,8 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
                 <circle cx="12" cy="12" r="9" />
               </svg>
             </div>
-            <h3 className="empty-state-title">暂无操作审计记录</h3>
-            <p className="empty-state-desc">
-              AI 对话调用的 SSH / SFTP 工具以及终端手动执行的命令都会按时间顺序记录在此。
-            </p>
+            <h3 className="empty-state-title">{t(locale, 'audit.emptyTitle')}</h3>
+            <p className="empty-state-desc">{t(locale, 'audit.emptyDesc')}</p>
           </div>
         ) : (
           <div className="audit-list">
@@ -165,7 +166,9 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
                 <div className="audit-item-top">
                   <div className="audit-item-tags">
                     <span className={`badge ${entry.source === 'ai' ? 'badge-info' : 'badge-neutral'}`}>
-                      {entry.source === 'ai' ? 'AI' : '终端'}
+                      {entry.source === 'ai'
+                        ? t(locale, 'audit.sourceAi')
+                        : t(locale, 'audit.sourceConsole')}
                     </span>
                     <span className="badge badge-neutral" style={{ fontWeight: 600 }}>
                       {entry.serverAlias}
@@ -179,7 +182,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
                       </span>
                     ) : (
                       <span className={`badge ${entry.ok ? 'badge-success' : 'badge-danger'}`}>
-                        {entry.ok ? '成功' : '失败'}
+                        {entry.ok ? t(locale, 'audit.statusOk') : t(locale, 'audit.statusFail')}
                       </span>
                     )}
                   </div>

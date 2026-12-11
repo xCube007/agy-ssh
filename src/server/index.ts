@@ -11,7 +11,7 @@ import { registerAppTools } from './tools-app.js';
 import { registerModelTools } from './tools-model.js';
 
 const SERVER_NAME = 'agy-ssh';
-const SERVER_VERSION = '0.1.0';
+const SERVER_VERSION = '0.1.1';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,7 +58,7 @@ function loadAppHtml(overridePath?: string): string {
     return fs.readFileSync(htmlPath, 'utf8');
   }
   return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>SSH Manager</title>
@@ -68,9 +68,9 @@ function loadAppHtml(overridePath?: string): string {
   </style>
 </head>
 <body>
-  <h2>SSH Manager UI 尚未构建</h2>
-  <p>未找到前端单文件产物：<code>${htmlPath.replace(/</g, '&lt;')}</code></p>
-  <p>请在插件源码目录运行 <code>npm run build:ui</code> 后重新打开面板。</p>
+  <h2>SSH Manager UI Not Built Yet</h2>
+  <p>Single-file UI bundle not found at: <code>${htmlPath.replace(/</g, '&lt;')}</code></p>
+  <p>Run <code>npm run build:ui</code> in the plugin directory and reopen the panel.</p>
 </body>
 </html>`;
 }

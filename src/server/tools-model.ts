@@ -51,10 +51,10 @@ function resolveOrError(
     const known = store.listServers().map((s) => s.alias);
     const hint =
       known.length > 0
-        ? `当前已配置的服务器别名：${known.join(', ')}。`
-        : '当前尚未配置任何 SSH 服务器，可调用 open_ssh_panel 打开面板添加。';
+        ? `Configured server aliases: ${known.join(', ')}.`
+        : 'No SSH servers are configured yet. Call open_ssh_panel to add one.';
     return {
-      error: errorResult(`未找到名为 "${serverIdentifier}" 的 SSH 服务器。${hint}`),
+      error: errorResult(`SSH server "${serverIdentifier}" was not found. ${hint}`),
     };
   }
   return { server };
@@ -99,8 +99,8 @@ function enforceModelPolicy(
 function formatServerSummaryLine(s: ServerConfig): string {
   const tags = s.tags.length > 0 ? ` [${s.tags.join(', ')}]` : '';
   const desc = s.description ? ` - ${s.description}` : '';
-  const aiStatus = s.aiEnabled ? 'AI:开启' : 'AI:禁用';
-  return `- ${s.alias} (${s.username}@${s.host}:${s.port}) | 认证:${s.authType} | 权限:${s.permissionMode} | ${aiStatus}${tags}${desc}`;
+  const aiStatus = s.aiEnabled ? 'AI:enabled' : 'AI:disabled';
+  return `- ${s.alias} (${s.username}@${s.host}:${s.port}) | auth:${s.authType} | mode:${s.permissionMode} | ${aiStatus}${tags}${desc}`;
 }
 
 export function registerModelTools(
@@ -114,16 +114,16 @@ export function registerModelTools(
     {
       title: 'SSH Manager',
       description:
-        '打开 SSH Manager 可视化管理面板（支持添加/编辑服务器、安全输入密码/私钥口令、交互式终端和审计日志）。所有参数均为可选，传入 {} 可直接打开默认视图。',
+        'Open the SSH Manager visual panel to add/edit servers, securely enter passwords or key passphrases, use the interactive PTY terminal, and review activity logs. All arguments are optional; pass {} to open the default view.',
       inputSchema: {
         tab: z
           .enum(['servers', 'console', 'activity'])
           .optional()
-          .describe('默认打开的标签页：servers / console / activity'),
+          .describe('Initial tab to display: servers, console, or activity.'),
         serverAlias: z
           .string()
           .optional()
-          .describe('默认选中的服务器别名（用于直接切到该服务器的终端或列表）'),
+          .describe('Optional server alias to pre-select in the terminal or server list.'),
         prefill: z
           .object({
             alias: z.string().optional(),
@@ -134,7 +134,9 @@ export function registerModelTools(
             tags: z.array(z.string()).optional(),
           })
           .optional()
-          .describe('预填新服务器表单的非敏感字段（绝不要包含密码或私钥口令）'),
+          .describe(
+            'Optional non-sensitive fields to prefill in the Add Server form (never include passwords or passphrases).',
+          ),
       },
       _meta: OPEN_PANEL_META,
     },
@@ -148,12 +150,14 @@ export function registerModelTools(
       };
 
       const lines = [
-        `已打开 SSH Manager 面板（当前已配置 ${state.servers.length} 台服务器）。`,
+        `Opened SSH Manager panel (${state.servers.length} server(s) configured).`,
       ];
       if (args.prefill) {
-        lines.push('已在新增服务器表单中预填非敏感连接信息，请在面板中补充密码或私钥后保存。');
+        lines.push(
+          'Prefilled non-sensitive server details in the Add Server form. Please enter the password or private key securely in the panel and save.',
+        );
       } else if (args.serverAlias) {
-        lines.push(`已定位到服务器 "${args.serverAlias}"。`);
+        lines.push(`Focused server "${args.serverAlias}".`);
       }
 
       return {
@@ -169,9 +173,9 @@ export function registerModelTools(
     {
       title: 'List SSH Servers',
       description:
-        '列出所有已配置的 SSH 服务器（别名、地址、端口、用户、标签、权限模式和 AI 开关状态；不包含任何凭据）。',
+        'List all configured SSH servers (alias, host, port, username, auth type, tags, permission mode, and AI enabled status; never exposes credentials).',
       inputSchema: {
-        tag: z.string().optional().describe('可选：按标签筛选服务器'),
+        tag: z.string().optional().describe('Optional tag filter (case-insensitive).'),
       },
     },
     async (args) => {
@@ -183,8 +187,8 @@ export function registerModelTools(
 
       const text =
         servers.length === 0
-          ? '当前没有已配置的 SSH 服务器。可调用 open_ssh_panel 打开管理面板添加服务器。'
-          : `已配置 ${servers.length} 台 SSH 服务器：\n${servers.map(formatServerSummaryLine).join('\n')}`;
+          ? 'No SSH servers are configured yet. Call open_ssh_panel to open the SSH Manager panel and add a server.'
+          : `Configured SSH servers (${servers.length}):\n${servers.map(formatServerSummaryLine).join('\n')}`;
 
       return {
         content: [{ type: 'text', text }],
@@ -198,10 +202,16 @@ export function registerModelTools(
     'ssh_test_connection',
     {
       title: 'Test SSH Connection',
-      description: '测试指定 SSH 服务器的连通性与基础系统信息。',
+      description: 'Test SSH connectivity and collect basic system info for a configured server.',
       inputSchema: {
-        server: z.string().min(1).describe('服务器别名或 ID'),
-        timeoutMs: z.number().int().min(1000).max(60000).optional().describe('连接超时时间（毫秒）'),
+        server: z.string().min(1).describe('Server alias or ID.'),
+        timeoutMs: z
+          .number()
+          .int()
+          .min(1000)
+          .max(60000)
+          .optional()
+          .describe('Optional connection timeout in milliseconds.'),
       },
     },
     async (args) => {
@@ -230,11 +240,15 @@ export function registerModelTools(
         error: result.error,
       });
 
-      const lines = [result.message];
+      const lines = [
+        result.ok
+          ? `Connected to "${target.alias}" (${target.username}@${target.host}:${target.port}) in ${result.latencyMs}ms.`
+          : `Failed to connect to "${target.alias}": ${result.error ?? result.message}`,
+      ];
       if (result.systemInfo) {
-        if (result.systemInfo.uname) lines.push(`系统: ${result.systemInfo.uname}`);
-        if (result.systemInfo.whoami) lines.push(`用户: ${result.systemInfo.whoami}`);
-        if (result.systemInfo.home) lines.push(`目录: ${result.systemInfo.home}`);
+        if (result.systemInfo.uname) lines.push(`OS: ${result.systemInfo.uname}`);
+        if (result.systemInfo.whoami) lines.push(`User: ${result.systemInfo.whoami}`);
+        if (result.systemInfo.home) lines.push(`Home: ${result.systemInfo.home}`);
       }
 
       return {
@@ -251,18 +265,18 @@ export function registerModelTools(
     {
       title: 'Execute SSH Command',
       description:
-        '在指定远程 SSH 服务器上执行 Shell 命令（受服务器 AI 开关与只读/标准/宽松权限策略保护）。',
+        'Execute a shell command on a remote SSH server (enforces server AI-enabled switch and permissive/standard/readonly safety policies).',
       inputSchema: {
-        server: z.string().min(1).describe('服务器别名或 ID'),
-        command: z.string().min(1).describe('要在远程执行的命令'),
-        cwd: z.string().optional().describe('可选：本次命令的工作目录'),
+        server: z.string().min(1).describe('Server alias or ID.'),
+        command: z.string().min(1).describe('Shell command to execute remotely.'),
+        cwd: z.string().optional().describe('Optional working directory for this command.'),
         timeoutMs: z
           .number()
           .int()
           .min(1000)
           .max(300000)
           .optional()
-          .describe('可选：命令超时时间（毫秒，默认 30000，最大 300000）'),
+          .describe('Optional command timeout in milliseconds (default 30000, max 300000).'),
       },
     },
     async (args) => {
@@ -294,7 +308,7 @@ export function registerModelTools(
           exitCode: result.exitCode,
           ok,
           durationMs: result.durationMs,
-          error: result.aborted ? result.stderr || '命令超时或被中止' : undefined,
+          error: result.aborted ? result.stderr || 'Command timed out or was aborted' : undefined,
         });
 
         const parts = [
@@ -330,7 +344,7 @@ export function registerModelTools(
           durationMs: Date.now() - startedAt,
           error: message,
         });
-        return errorResult(`在服务器 "${target.alias}" 执行命令失败：${message}`);
+        return errorResult(`Command execution failed on "${target.alias}": ${message}`);
       }
     },
   );
@@ -340,10 +354,10 @@ export function registerModelTools(
     'ssh_list_dir',
     {
       title: 'List Remote Directory (SFTP)',
-      description: '通过 SFTP 列出远程服务器指定目录下的文件和子目录。',
+      description: 'List files and subdirectories at a remote path over SFTP.',
       inputSchema: {
-        server: z.string().min(1).describe('服务器别名或 ID'),
-        remotePath: z.string().optional().describe('远程目录路径（默认 ~）'),
+        server: z.string().min(1).describe('Server alias or ID.'),
+        remotePath: z.string().optional().describe('Remote directory path (default: ~).'),
       },
     },
     async (args) => {
@@ -373,7 +387,7 @@ export function registerModelTools(
         });
 
         const lines = [
-          `[${target.alias}] ${result.path}（共 ${result.entries.length} 项）：`,
+          `[${target.alias}] ${result.path} (${result.entries.length} entries):`,
           ...result.entries.map(
             (e) =>
               `${e.permissions} ${String(e.size).padStart(10, ' ')} ${e.modifiedAt.slice(0, 19)} ${e.type === 'directory' ? `${e.name}/` : e.name}`,
@@ -400,7 +414,7 @@ export function registerModelTools(
           durationMs: Date.now() - startedAt,
           error: message,
         });
-        return errorResult(`列出远程目录失败 (${target.alias}:${remotePath})：${message}`);
+        return errorResult(`Failed to list remote directory (${target.alias}:${remotePath}): ${message}`);
       }
     },
   );
@@ -410,17 +424,17 @@ export function registerModelTools(
     'ssh_read_file',
     {
       title: 'Read Remote File (SFTP)',
-      description: '通过 SFTP 读取远程服务器上的文本文件内容（单次最大 1MB）。',
+      description: 'Read a remote UTF-8 text file over SFTP (up to 1 MB per call).',
       inputSchema: {
-        server: z.string().min(1).describe('服务器别名或 ID'),
-        remotePath: z.string().min(1).describe('远程文件路径'),
+        server: z.string().min(1).describe('Server alias or ID.'),
+        remotePath: z.string().min(1).describe('Remote file path to read.'),
         maxBytes: z
           .number()
           .int()
           .min(1)
           .max(MAX_READ_FILE_BYTES)
           .optional()
-          .describe('可选：最大读取字节数（默认且上限 1048576）'),
+          .describe('Optional maximum bytes to read (default and cap: 1048576).'),
       },
     },
     async (args) => {
@@ -447,7 +461,7 @@ export function registerModelTools(
           durationMs: Date.now() - startedAt,
         });
 
-        const header = `[${target.alias}] ${result.path} (${result.size} bytes${result.truncated ? ', 已截断' : ''})`;
+        const header = `[${target.alias}] ${result.path} (${result.size} bytes${result.truncated ? ', truncated' : ''})`;
         return {
           content: [{ type: 'text', text: `${header}\n\n${result.content}` }],
           structuredContent: asStructured({
@@ -468,7 +482,7 @@ export function registerModelTools(
           durationMs: Date.now() - startedAt,
           error: message,
         });
-        return errorResult(`读取远程文件失败 (${target.alias}:${args.remotePath})：${message}`);
+        return errorResult(`Failed to read remote file (${target.alias}:${args.remotePath}): ${message}`);
       }
     },
   );
@@ -479,15 +493,15 @@ export function registerModelTools(
     {
       title: 'Write Remote File (SFTP)',
       description:
-        '通过 SFTP 写入远程服务器上的文本文件（只读服务器会被硬拒绝，标准模式下敏感目录会触发确认）。',
+        'Write UTF-8 text content to a remote file over SFTP (hard-denied on readonly servers; prompts for confirmation on sensitive system paths in standard mode).',
       inputSchema: {
-        server: z.string().min(1).describe('服务器别名或 ID'),
-        remotePath: z.string().min(1).describe('远程目标文件路径'),
-        content: z.string().describe('要写入的文本内容'),
+        server: z.string().min(1).describe('Server alias or ID.'),
+        remotePath: z.string().min(1).describe('Remote destination file path.'),
+        content: z.string().describe('UTF-8 text content to write.'),
         createBackup: z
           .boolean()
           .optional()
-          .describe('可选：若目标文件已存在，是否在覆盖前创建 .bak.<timestamp> 备份'),
+          .describe('Optional: create a .bak.<timestamp> backup before overwriting an existing file.'),
       },
     },
     async (args) => {
@@ -520,12 +534,12 @@ export function registerModelTools(
           durationMs: Date.now() - startedAt,
         });
 
-        const backupNote = result.backupPath ? `（已创建备份：${result.backupPath}）` : '';
+        const backupNote = result.backupPath ? ` (backup created: ${result.backupPath})` : '';
         return {
           content: [
             {
               type: 'text',
-              text: `已写入 ${target.alias}:${result.path}（${result.bytesWritten} bytes）${backupNote}`,
+              text: `Wrote ${target.alias}:${result.path} (${result.bytesWritten} bytes)${backupNote}.`,
             },
           ],
           structuredContent: asStructured({
@@ -546,7 +560,7 @@ export function registerModelTools(
           durationMs: Date.now() - startedAt,
           error: message,
         });
-        return errorResult(`写入远程文件失败 (${target.alias}:${args.remotePath})：${message}`);
+        return errorResult(`Failed to write remote file (${target.alias}:${args.remotePath}): ${message}`);
       }
     },
   );
@@ -557,11 +571,11 @@ export function registerModelTools(
     {
       title: 'Upload File to Remote (SFTP)',
       description:
-        '通过 SFTP 将本地文件上传至远程服务器（只读服务器会被硬拒绝，标准模式下敏感目录会触发确认）。',
+        'Upload a local file to a remote server over SFTP (hard-denied on readonly servers; prompts for confirmation on sensitive system paths in standard mode).',
       inputSchema: {
-        server: z.string().min(1).describe('服务器别名或 ID'),
-        localPath: z.string().min(1).describe('本地文件路径'),
-        remotePath: z.string().min(1).describe('远程目标文件路径'),
+        server: z.string().min(1).describe('Server alias or ID.'),
+        localPath: z.string().min(1).describe('Local source file path.'),
+        remotePath: z.string().min(1).describe('Remote destination file path.'),
       },
     },
     async (args) => {
@@ -592,7 +606,7 @@ export function registerModelTools(
           content: [
             {
               type: 'text',
-              text: `上传完成：${result.localPath} -> ${target.alias}:${result.remotePath}（${result.bytesTransferred} bytes, ${result.durationMs}ms）`,
+              text: `Uploaded ${result.localPath} -> ${target.alias}:${result.remotePath} (${result.bytesTransferred} bytes, ${result.durationMs}ms).`,
             },
           ],
           structuredContent: asStructured({
@@ -613,7 +627,9 @@ export function registerModelTools(
           durationMs: Date.now() - startedAt,
           error: message,
         });
-        return errorResult(`上传文件失败 (${args.localPath} -> ${target.alias}:${args.remotePath})：${message}`);
+        return errorResult(
+          `Failed to upload file (${args.localPath} -> ${target.alias}:${args.remotePath}): ${message}`,
+        );
       }
     },
   );
@@ -623,11 +639,11 @@ export function registerModelTools(
     'ssh_download_file',
     {
       title: 'Download File from Remote (SFTP)',
-      description: '通过 SFTP 从远程服务器下载文件到本地路径。',
+      description: 'Download a file from a remote server to a local path over SFTP.',
       inputSchema: {
-        server: z.string().min(1).describe('服务器别名或 ID'),
-        remotePath: z.string().min(1).describe('远程源文件路径'),
-        localPath: z.string().min(1).describe('本地目标文件路径'),
+        server: z.string().min(1).describe('Server alias or ID.'),
+        remotePath: z.string().min(1).describe('Remote source file path.'),
+        localPath: z.string().min(1).describe('Local destination file path.'),
       },
     },
     async (args) => {
@@ -658,7 +674,7 @@ export function registerModelTools(
           content: [
             {
               type: 'text',
-              text: `下载完成：${target.alias}:${result.remotePath} -> ${result.localPath}（${result.bytesTransferred} bytes, ${result.durationMs}ms）`,
+              text: `Downloaded ${target.alias}:${result.remotePath} -> ${result.localPath} (${result.bytesTransferred} bytes, ${result.durationMs}ms).`,
             },
           ],
           structuredContent: asStructured({
@@ -679,7 +695,9 @@ export function registerModelTools(
           durationMs: Date.now() - startedAt,
           error: message,
         });
-        return errorResult(`下载文件失败 (${target.alias}:${args.remotePath} -> ${args.localPath})：${message}`);
+        return errorResult(
+          `Failed to download file (${target.alias}:${args.remotePath} -> ${args.localPath}): ${message}`,
+        );
       }
     },
   );

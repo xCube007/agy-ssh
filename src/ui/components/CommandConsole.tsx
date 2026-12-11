@@ -14,6 +14,7 @@ import type {
   PtyWriteResult,
   ServerConfig,
 } from '../../shared/types';
+import { t, type UiLocale } from '../i18n';
 import { getPermissionMeta } from './ServerList';
 
 export type PtyConnectionStatus = 'idle' | 'connecting' | 'connected' | 'disconnected' | 'error';
@@ -25,6 +26,7 @@ export interface TerminalExtractPayload {
 }
 
 export interface CommandConsoleProps {
+  locale: UiLocale;
   servers: ServerConfig[];
   selectedServerId: string | null;
   onSelectServer: (serverId: string) => void;
@@ -165,6 +167,7 @@ function extractTerminalBufferTail(term: Terminal, maxLines = MAX_FALLBACK_LINES
 }
 
 export const CommandConsole: React.FC<CommandConsoleProps> = ({
+  locale,
   servers,
   selectedServerId,
   onSelectServer,
@@ -200,6 +203,8 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
   const writeTimerRef = useRef<number | null>(null);
   const writeInFlightRef = useRef<boolean>(false);
   const hintTimerRef = useRef<number | null>(null);
+  const localeRef = useRef<UiLocale>(locale);
+  localeRef.current = locale;
 
   const callbacksRef = useRef({
     onPtyOpen,
@@ -345,15 +350,15 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
           if (res.closed) {
             sessionIdRef.current = null;
             setStatus('disconnected');
-            const detail =
+            const detailText =
               res.signal
-                ? `signal: ${res.signal}`
+                ? ` (signal: ${res.signal})`
                 : typeof res.exitCode === 'number'
-                  ? `exit ${res.exitCode}`
+                  ? ` (exit ${res.exitCode})`
                   : '';
             if (termRef.current) {
               termRef.current.write(
-                `\r\n\x1b[90m[SSH 会话已结束${detail ? ` (${detail})` : ''}]\x1b[0m\r\n`,
+                `\r\n\x1b[90m${t(localeRef.current, 'console.sessionClosed', { detail: detailText })}\x1b[0m\r\n`,
               );
             }
             return;
@@ -367,7 +372,9 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
           setStatus('error');
           setStatusError(msg);
           if (termRef.current) {
-            termRef.current.write(`\r\n\x1b[31m[终端读取中断: ${msg}]\x1b[0m\r\n`);
+            termRef.current.write(
+              `\r\n\x1b[31m${t(localeRef.current, 'console.readInterrupted', { error: msg })}\x1b[0m\r\n`,
+            );
           }
           return;
         }
@@ -436,7 +443,9 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
         setStatus('error');
         setStatusError(msg);
         if (termRef.current) {
-          termRef.current.write(`\x1b[31m无法建立 SSH 终端连接：${msg}\x1b[0m\r\n`);
+          termRef.current.write(
+            `\x1b[31m${t(localeRef.current, 'console.connectFailed', { error: msg })}\x1b[0m\r\n`,
+          );
         }
       }
     },
@@ -487,7 +496,7 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
         if (selected) {
           ev.preventDefault();
           void copyTextToClipboard(selected).then((ok) => {
-            if (ok) flashHint('已复制选中文本');
+            if (ok) flashHint(t(localeRef.current, 'console.copiedHint'));
           });
           term.clearSelection();
         }
@@ -504,7 +513,7 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
               if (text) term.paste(text);
             })
             .catch(() => {
-              flashHint('剪贴板读取受限，请使用 Ctrl+V 粘贴');
+              flashHint(t(localeRef.current, 'console.clipboardHint'));
             });
         }
         return false;
@@ -603,7 +612,9 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
       setDisconnecting(false);
       setStatus('disconnected');
       if (termRef.current) {
-        termRef.current.write('\r\n\x1b[90m[已主动断开 SSH 会话]\x1b[0m\r\n');
+        termRef.current.write(
+          `\r\n\x1b[90m${t(localeRef.current, 'console.manualDisconnect')}\x1b[0m\r\n`,
+        );
       }
     }
   };
@@ -631,7 +642,7 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
     }
     const tail = extractTerminalBufferTail(term, MAX_FALLBACK_LINES);
     if (!tail.trim()) {
-      flashHint('终端当前无输出内容');
+      flashHint(t(locale, 'console.emptyBufferHint'));
       return null;
     }
     return {
@@ -645,14 +656,18 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
     const payload = extractForModel();
     if (!payload) return;
     await onAttachContext(payload);
-    flashHint(payload.isSelection ? '已附加选中内容' : '已附加最近输出');
+    flashHint(
+      payload.isSelection
+        ? t(locale, 'console.attachedSelectionHint')
+        : t(locale, 'console.attachedRecentHint'),
+    );
   };
 
   const handleSendToAi = async () => {
     const payload = extractForModel();
     if (!payload) return;
     await onSendToAi(payload);
-    flashHint('已发给 AI 分析');
+    flashHint(t(locale, 'console.sentToAiHint'));
   };
 
   if (servers.length === 0 || !selectedServer || !activeServerId) {
@@ -665,27 +680,25 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
               <line x1="12" y1="19" x2="20" y2="19" />
             </svg>
           </div>
-          <h3 className="empty-state-title">请先添加 SSH 服务器</h3>
-          <p className="empty-state-desc">
-            添加服务器后即可打开交互式全屏 SSH 终端，支持 vim、top、Tab 补全与 Ctrl+C 中断。
-          </p>
+          <h3 className="empty-state-title">{t(locale, 'console.emptyTitle')}</h3>
+          <p className="empty-state-desc">{t(locale, 'console.emptyDesc')}</p>
           <button type="button" className="btn btn-primary" onClick={onAddServer}>
-            + 添加服务器
+            {t(locale, 'console.addServerBtn')}
           </button>
         </div>
       </div>
     );
   }
 
-  const perm = getPermissionMeta(selectedServer.permissionMode);
+  const perm = getPermissionMeta(selectedServer.permissionMode, locale);
   const statusLabel =
     status === 'connected'
-      ? '已连接'
+      ? t(locale, 'console.statusConnected')
       : status === 'connecting'
-        ? '连接中'
+        ? t(locale, 'console.statusConnecting')
         : status === 'error'
-          ? '连接失败'
-          : '已断开';
+          ? t(locale, 'console.statusError')
+          : t(locale, 'console.statusDisconnected');
 
   return (
     <div className="pty-layout">
@@ -695,7 +708,7 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
             className="select pty-server-select"
             value={activeServerId}
             onChange={(e) => onSelectServer(e.target.value)}
-            aria-label="选择目标服务器"
+            aria-label={t(locale, 'console.selectServerAria')}
           >
             {servers.map((srv) => (
               <option key={srv.id} value={srv.id}>
@@ -724,18 +737,18 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
                 type="button"
                 className="btn btn-xs"
                 onClick={handleReconnect}
-                title="开启全新 SSH Shell 会话"
+                title={t(locale, 'console.reconnectTitle')}
               >
-                重连
+                {t(locale, 'console.reconnectShort')}
               </button>
               <button
                 type="button"
                 className="btn btn-xs btn-danger-soft"
                 onClick={() => void handleDisconnect()}
                 disabled={disconnecting}
-                title="关闭当前 SSH 会话"
+                title={t(locale, 'console.disconnectTitle')}
               >
-                {disconnecting ? <span className="spinner" /> : '断开'}
+                {disconnecting ? <span className="spinner" /> : t(locale, 'console.disconnect')}
               </button>
             </>
           ) : (
@@ -746,7 +759,7 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
               disabled={status === 'connecting'}
             >
               {status === 'connecting' ? <span className="spinner" /> : null}
-              重新连接
+              {t(locale, 'console.reconnectFull')}
             </button>
           )}
 
@@ -754,9 +767,9 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
             type="button"
             className="btn btn-xs"
             onClick={handleClear}
-            title="清空屏幕显示"
+            title={t(locale, 'console.clearTitle')}
           >
-            清屏
+            {t(locale, 'console.clear')}
           </button>
 
           {canUpdateContext && (
@@ -764,9 +777,9 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
               type="button"
               className="btn btn-xs"
               onClick={() => void handleAttachToContext()}
-              title="将选中文本（或最近终端输出）附加到下一条对话消息上下文"
+              title={t(locale, 'console.attachTitle')}
             >
-              附加到对话
+              {t(locale, 'console.attach')}
             </button>
           )}
 
@@ -775,9 +788,9 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
               type="button"
               className="btn btn-xs btn-primary"
               onClick={() => void handleSendToAi()}
-              title="将选中文本（或最近终端输出）直接发给当前对话的 AI 分析"
+              title={t(locale, 'console.askAiTitle')}
             >
-              发给 AI 分析
+              {t(locale, 'console.askAi')}
             </button>
           )}
         </div>
@@ -787,7 +800,7 @@ export const CommandConsole: React.FC<CommandConsoleProps> = ({
         className="pty-viewport"
         ref={containerRef}
         onClick={() => termRef.current?.focus()}
-        aria-label={`SSH 交互终端 - ${selectedServer.alias}`}
+        aria-label={t(locale, 'console.viewportAria', { alias: selectedServer.alias })}
       />
     </div>
   );

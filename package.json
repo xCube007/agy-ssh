@@ -1,6 +1,6 @@
 {
   "name": "agy-ssh",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Antigravity plugin for managing SSH servers with an interactive PTY terminal, SFTP file operations, encrypted credentials, and guarded AI execution.",
   "license": "MIT",

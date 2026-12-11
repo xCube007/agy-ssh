@@ -36,6 +36,7 @@ import { AuditLogView } from './components/AuditLogView';
 import { CommandConsole, type TerminalExtractPayload } from './components/CommandConsole';
 import { ServerFormModal } from './components/ServerFormModal';
 import { ServerList, type ServerTestUiState } from './components/ServerList';
+import { detectLocale, t, type UiLocale } from './i18n';
 
 interface BannerMessage {
   kind: 'info' | 'success' | 'error' | 'warning';
@@ -48,12 +49,12 @@ interface CallToolResultLike {
   structuredContent?: Record<string, unknown>;
 }
 
-function extractToolError(result: CallToolResultLike): string {
+function extractToolError(result: CallToolResultLike, fallback: string): string {
   const texts = (result.content || [])
     .filter((block) => block.type === 'text' && typeof block.text === 'string')
     .map((block) => block.text!.trim())
     .filter(Boolean);
-  return texts.join('\n') || '服务端工具调用失败';
+  return texts.join('\n') || fallback;
 }
 
 function extractStructuredPayload<T>(result: CallToolResultLike): T | null {
@@ -88,10 +89,13 @@ function hasPrefillContent(prefill?: OpenPanelPrefill): prefill is OpenPanelPref
   );
 }
 
-function formatTerminalPayloadForModel(payload: TerminalExtractPayload): string {
+function formatTerminalPayloadForModel(
+  payload: TerminalExtractPayload,
+  locale: UiLocale,
+): string {
   const header = payload.isSelection
-    ? `SSH Server: ${payload.serverAlias} (selected terminal output)`
-    : `SSH Server: ${payload.serverAlias} (recent terminal output)`;
+    ? t(locale, 'console.contextHeaderSelection', { alias: payload.serverAlias })
+    : t(locale, 'console.contextHeaderRecent', { alias: payload.serverAlias });
   return `${header}\n\n${payload.text}`;
 }
 
@@ -109,6 +113,11 @@ function applyContextStyling(ctx?: McpUiHostContext | null): void {
 }
 
 export const App: React.FC = () => {
+  const [locale, setLocale] = useState<UiLocale>(() => detectLocale());
+  const manualLocaleRef = useRef(false);
+  const localeRef = useRef<UiLocale>(locale);
+  localeRef.current = locale;
+
   const [activeTab, setActiveTab] = useState<PanelTab>('servers');
   const [servers, setServers] = useState<ServerConfig[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
@@ -134,6 +143,24 @@ export const App: React.FC = () => {
   const receivedToolResultRef = useRef(false);
 
   const documentTheme = useDocumentTheme();
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+    }
+  }, [locale]);
+
+  const syncHostLocale = useCallback((hostLocale?: string | null) => {
+    if (manualLocaleRef.current) return;
+    if (hostLocale && hostLocale.trim()) {
+      setLocale(detectLocale(hostLocale));
+    }
+  }, []);
+
+  const handleToggleLocale = useCallback(() => {
+    manualLocaleRef.current = true;
+    setLocale((prev) => (prev === 'zh' ? 'en' : 'zh'));
+  }, []);
 
   const showBanner = useCallback((kind: BannerMessage['kind'], text: string, durationMs = 4000) => {
     setBanner({ kind, text });
@@ -193,10 +220,12 @@ export const App: React.FC = () => {
 
   const handleToolResultRef = useRef<(params: CallToolResultLike) => void>(() => {});
   const handleToolInputRef = useRef<(args?: Record<string, unknown>) => void>(() => {});
+  const syncHostLocaleRef = useRef<(hostLocale?: string | null) => void>(syncHostLocale);
+  syncHostLocaleRef.current = syncHostLocale;
 
   handleToolResultRef.current = (params: CallToolResultLike) => {
     if (params.isError) {
-      showBanner('error', extractToolError(params));
+      showBanner('error', extractToolError(params, t(localeRef.current, 'err.toolFailed')));
       return;
     }
     const payload = extractStructuredPayload<Partial<OpenPanelToolResult>>(params);
@@ -217,13 +246,16 @@ export const App: React.FC = () => {
   };
 
   const { app, isConnected, error: connectError } = useApp({
-    appInfo: { name: 'agy-ssh', version: '0.1.0' },
+    appInfo: { name: 'agy-ssh', version: '0.1.1' },
     capabilities: {},
     autoResize: true,
     onAppCreated: (appInstance) => {
       // Register all listeners BEFORE connect() completes so no initial notifications are missed.
       appInstance.addEventListener('hostcontextchanged', (ctx) => {
         applyContextStyling(ctx);
+        if (ctx.locale) {
+          syncHostLocaleRef.current(ctx.locale);
+        }
         setThemeRevision((r) => r + 1);
       });
       appInstance.addEventListener('toolinput', (params) => {
@@ -240,10 +272,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (isConnected && app) {
-      applyContextStyling(app.getHostContext());
+      const ctx = app.getHostContext();
+      applyContextStyling(ctx);
+      if (ctx?.locale) {
+        syncHostLocale(ctx.locale);
+      }
       setThemeRevision((r) => r + 1);
     }
-  }, [isConnected, app]);
+  }, [isConnected, app, syncHostLocale]);
 
   const hostCapabilities = useMemo(
     () => (isConnected && app ? app.getHostCapabilities() : undefined),
@@ -256,7 +292,7 @@ export const App: React.FC = () => {
   const callAppTool = useCallback(
     async <T,>(name: string, args: Record<string, unknown> = {}): Promise<T> => {
       if (!app || !isConnected) {
-        throw new Error('尚未连接到宿主环境');
+        throw new Error(t(localeRef.current, 'err.notConnected'));
       }
       const result = (await app.callServerTool({
         name,
@@ -264,11 +300,11 @@ export const App: React.FC = () => {
       })) as CallToolResultLike;
 
       if (result.isError) {
-        throw new Error(extractToolError(result));
+        throw new Error(extractToolError(result, t(localeRef.current, 'err.toolFailed')));
       }
       const payload = extractStructuredPayload<T>(result);
       if (payload === null) {
-        throw new Error(`工具 ${name} 返回了空响应`);
+        throw new Error(t(localeRef.current, 'err.emptyResponse', { name }));
       }
       return payload;
     },
@@ -281,7 +317,12 @@ export const App: React.FC = () => {
       const state = await callAppTool<AppStatePayload>('app_get_state', {});
       applyAppState(state);
     } catch (err) {
-      showBanner('error', `加载状态失败：${err instanceof Error ? err.message : String(err)}`);
+      showBanner(
+        'error',
+        t(localeRef.current, 'notice.loadStateFailed', {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
     } finally {
       setLoadingState(false);
     }
@@ -311,7 +352,12 @@ export const App: React.FC = () => {
         });
         setAudit(res.audit);
       } catch (err) {
-        showBanner('error', `加载审计日志失败：${err instanceof Error ? err.message : String(err)}`);
+        showBanner(
+          'error',
+          t(localeRef.current, 'notice.loadAuditFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
       } finally {
         setLoadingAudit(false);
       }
@@ -348,7 +394,12 @@ export const App: React.FC = () => {
       );
       applyAppState(res.state);
       setSelectedServerId(res.server.id);
-      showBanner('success', input.id ? `已更新服务器 ${res.server.alias}` : `已添加服务器 ${res.server.alias}`);
+      showBanner(
+        'success',
+        input.id
+          ? t(localeRef.current, 'notice.serverUpdated', { alias: res.server.alias })
+          : t(localeRef.current, 'notice.serverAdded', { alias: res.server.alias }),
+      );
     },
     [callAppTool, applyAppState, showBanner],
   );
@@ -364,9 +415,14 @@ export const App: React.FC = () => {
           delete next[serverId];
           return next;
         });
-        showBanner('info', '已删除服务器配置及加密凭据');
+        showBanner('info', t(localeRef.current, 'notice.serverDeleted'));
       } catch (err) {
-        showBanner('error', `删除失败：${err instanceof Error ? err.message : String(err)}`);
+        showBanner(
+          'error',
+          t(localeRef.current, 'notice.deleteFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
       } finally {
         setDeletingId(null);
       }
@@ -436,9 +492,19 @@ export const App: React.FC = () => {
           payload as unknown as Record<string, unknown>,
         );
         applyAppState(res.state);
-        showBanner('info', `${server.alias} 已${enabled ? '启用' : '禁用'} AI 访问`);
+        showBanner(
+          'info',
+          enabled
+            ? t(localeRef.current, 'notice.aiEnabled', { alias: server.alias })
+            : t(localeRef.current, 'notice.aiDisabled', { alias: server.alias }),
+        );
       } catch (err) {
-        showBanner('error', `切换 AI 开关失败：${err instanceof Error ? err.message : String(err)}`);
+        showBanner(
+          'error',
+          t(localeRef.current, 'notice.toggleAiFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
       } finally {
         setTogglingAiId(null);
       }
@@ -483,24 +549,32 @@ export const App: React.FC = () => {
   const handleAttachContext = useCallback(
     async (payload: TerminalExtractPayload) => {
       if (!app || !canUpdateContext) return;
+      const loc = localeRef.current;
       try {
-        const labelSuffix = payload.isSelection ? '选中输出' : '终端输出';
+        const label = payload.isSelection
+          ? t(loc, 'console.contextLabelSelection', { alias: payload.serverAlias })
+          : t(loc, 'console.contextLabelRecent', { alias: payload.serverAlias });
         await app.updateModelContext({
           content: [
             {
               type: 'text',
-              text: formatTerminalPayloadForModel(payload),
+              text: formatTerminalPayloadForModel(payload, loc),
               _meta: {
                 'com.google.antigravity/ui': {
-                  label: `SSH ${payload.serverAlias}: ${labelSuffix}`,
+                  label,
                 },
               },
             },
           ],
         });
-        showBanner('success', '已将终端输出附加到下一条对话消息的上下文');
+        showBanner('success', t(loc, 'notice.contextAttached'));
       } catch (err) {
-        showBanner('error', `附加上下文失败：${err instanceof Error ? err.message : String(err)}`);
+        showBanner(
+          'error',
+          t(loc, 'notice.attachFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
       }
     },
     [app, canUpdateContext, showBanner],
@@ -509,19 +583,29 @@ export const App: React.FC = () => {
   const handleSendToAi = useCallback(
     async (payload: TerminalExtractPayload) => {
       if (!app || !canSendMessage) return;
+      const loc = localeRef.current;
       try {
-        const prompt = `请帮我分析以下来自 SSH 服务器 "${payload.serverAlias}" 的终端输出：\n\n\`\`\`text\n${formatTerminalPayloadForModel(payload)}\n\`\`\``;
+        const body = formatTerminalPayloadForModel(payload, loc);
+        const prompt = t(loc, 'console.askAiPrompt', {
+          alias: payload.serverAlias,
+          body,
+        });
         const res = await app.sendMessage({
           role: 'user',
           content: [{ type: 'text', text: prompt }],
         });
         if (res.isError) {
-          showBanner('error', '宿主拒绝了发送消息请求');
+          showBanner('error', t(loc, 'notice.messageRejected'));
           return;
         }
-        showBanner('success', '已发送到当前对话，等待 AI 分析');
+        showBanner('success', t(loc, 'notice.sentToAi'));
       } catch (err) {
-        showBanner('error', `发送给 AI 失败：${err instanceof Error ? err.message : String(err)}`);
+        showBanner(
+          'error',
+          t(loc, 'notice.sendFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
       }
     },
     [app, canSendMessage, showBanner],
@@ -534,9 +618,14 @@ export const App: React.FC = () => {
           serverId: serverId || undefined,
         });
         setAudit(res.audit);
-        showBanner('info', '已清空审计记录');
+        showBanner('info', t(localeRef.current, 'notice.auditCleared'));
       } catch (err) {
-        showBanner('error', `清空审计记录失败：${err instanceof Error ? err.message : String(err)}`);
+        showBanner(
+          'error',
+          t(localeRef.current, 'notice.clearAuditFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
       }
     },
     [callAppTool, showBanner],
@@ -551,7 +640,7 @@ export const App: React.FC = () => {
     return (
       <div className="app-shell">
         <div className="empty-state" style={{ flex: 1 }}>
-          <h3 className="empty-state-title">无法连接到 Antigravity 宿主</h3>
+          <h3 className="empty-state-title">{t(locale, 'app.connectErrorTitle')}</h3>
           <p className="empty-state-desc">{connectError.message}</p>
         </div>
       </div>
@@ -563,7 +652,7 @@ export const App: React.FC = () => {
       <div className="app-shell">
         <div className="empty-state" style={{ flex: 1 }}>
           <span className="spinner" style={{ width: 20, height: 20 }} />
-          <p className="empty-state-desc">正在初始化 SSH Manager...</p>
+          <p className="empty-state-desc">{t(locale, 'app.connecting')}</p>
         </div>
       </div>
     );
@@ -579,40 +668,54 @@ export const App: React.FC = () => {
               <line x1="12" y1="19" x2="20" y2="19" />
             </svg>
           </span>
-          <span>SSH Manager</span>
+          <span>{t(locale, 'app.title')}</span>
         </div>
 
-        <nav className="tab-nav" role="tablist" aria-label="主视图切换">
+        <div className="header-actions">
+          <nav className="tab-nav" role="tablist" aria-label={t(locale, 'app.navAria')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'servers'}
+              className={`tab-btn ${activeTab === 'servers' ? 'active' : ''}`}
+              onClick={() => setActiveTab('servers')}
+            >
+              <span>{t(locale, 'app.tabServers')}</span>
+              <span className="tab-count">{servers.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'console'}
+              className={`tab-btn ${activeTab === 'console' ? 'active' : ''}`}
+              onClick={() => setActiveTab('console')}
+            >
+              <span>{t(locale, 'app.tabConsole')}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'activity'}
+              className={`tab-btn ${activeTab === 'activity' ? 'active' : ''}`}
+              onClick={() => setActiveTab('activity')}
+            >
+              <span>{t(locale, 'app.tabActivity')}</span>
+              {audit.length > 0 && <span className="tab-count">{audit.length}</span>}
+            </button>
+          </nav>
+
           <button
             type="button"
-            role="tab"
-            aria-selected={activeTab === 'servers'}
-            className={`tab-btn ${activeTab === 'servers' ? 'active' : ''}`}
-            onClick={() => setActiveTab('servers')}
+            className="lang-toggle"
+            onClick={handleToggleLocale}
+            title={t(locale, 'app.langToggleTitle')}
+            aria-label={t(locale, 'app.langToggleAria')}
           >
-            <span>服务器</span>
-            <span className="tab-count">{servers.length}</span>
+            <span className={locale === 'zh' ? 'lang-active' : undefined}>中</span>
+            <span className="lang-sep">/</span>
+            <span className={locale === 'en' ? 'lang-active' : undefined}>EN</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'console'}
-            className={`tab-btn ${activeTab === 'console' ? 'active' : ''}`}
-            onClick={() => setActiveTab('console')}
-          >
-            <span>终端</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'activity'}
-            className={`tab-btn ${activeTab === 'activity' ? 'active' : ''}`}
-            onClick={() => setActiveTab('activity')}
-          >
-            <span>审计</span>
-            {audit.length > 0 && <span className="tab-count">{audit.length}</span>}
-          </button>
-        </nav>
+        </div>
       </header>
 
       {banner && (
@@ -622,7 +725,7 @@ export const App: React.FC = () => {
             type="button"
             className="btn btn-xs btn-ghost"
             onClick={() => setBanner(null)}
-            aria-label="关闭提示"
+            aria-label={t(locale, 'app.closeBannerAria')}
           >
             ×
           </button>
@@ -632,6 +735,7 @@ export const App: React.FC = () => {
       <main className="app-main">
         {activeTab === 'servers' && (
           <ServerList
+            locale={locale}
             servers={servers}
             loading={loadingState}
             testStates={testStates}
@@ -656,6 +760,7 @@ export const App: React.FC = () => {
 
         {activeTab === 'console' && (
           <CommandConsole
+            locale={locale}
             servers={servers}
             selectedServerId={activeConsoleServerId}
             onSelectServer={setSelectedServerId}
@@ -679,6 +784,7 @@ export const App: React.FC = () => {
 
         {activeTab === 'activity' && (
           <AuditLogView
+            locale={locale}
             entries={audit}
             servers={servers}
             loading={loadingAudit}
@@ -699,6 +805,7 @@ export const App: React.FC = () => {
       </main>
 
       <ServerFormModal
+        locale={locale}
         isOpen={modalOpen}
         mode={modalMode}
         server={editingServer}

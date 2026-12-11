@@ -191,7 +191,9 @@ describe('evaluateOperationPolicy - standard mode', () => {
     for (const command of highRisk) {
       const res = evaluateOperationPolicy({ server, tool: 'ssh_exec', command });
       expect(res.decision, `expected force_ask: ${command}`).toBe('force_ask');
-      expect(res.reason.length).toBeGreaterThan(0);
+      expect(res.reason).toContain(' / ');
+      expect(res.reason).toMatch(/[A-Za-z]/);
+      expect(res.reason).toMatch(/[\u4e00-\u9fff]/);
     }
   });
 
@@ -226,6 +228,7 @@ describe('evaluateOperationPolicy - standard mode', () => {
           remotePath: sensitivePath,
         });
         expect(res.decision, `${tool} ${sensitivePath}`).toBe('force_ask');
+        expect(res.reason).toContain(' / ');
       }
     }
   });
@@ -351,6 +354,7 @@ describe('evaluateOperationPolicy - readonly mode', () => {
     for (const command of denied) {
       const res = evaluateOperationPolicy({ server, tool: 'ssh_exec', command });
       expect(res.decision, `expected readonly deny: ${command}`).toBe('deny');
+      expect(res.reason).toContain(' / ');
     }
   });
 });
