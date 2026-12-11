@@ -49,27 +49,25 @@
 - **Node.js ≥ 20**（推荐 Node 20 / 22 / 24）
 - **Antigravity 2.0+**
 
-### 方法一：复制提示词到 Antigravity 对话安装（最简单）
+### 方式一：发给 Agent 自动安装（推荐）
 
-直接复制下面这段话发送给 Antigravity，让 AI 自动帮你完成安装或升级：
+将下面这段提示发给 Antigravity 或其他可执行本地命令的 Agent：
 
-```text
-帮我安装或更新 Antigravity SSH 管理插件：在终端运行 npx -y agy-ssh@latest（若 npm 拉取失败则改用源码方式：git clone https://github.com/xCube007/agy-ssh.git && cd agy-ssh && npm install && npm run build && npm run install:plugin）。完成后提醒我刷新 MCP Server 并打开 SSH Manager。
-```
+> 请帮我安装或更新 `agy-ssh` 插件：https://github.com/xCube007/agy-ssh 。先阅读 README，确认本机 Node.js（≥ 20）环境后，优先执行 `npx -y agy-ssh@latest` 使用项目安装器部署（若 npm 拉取失败则克隆仓库并运行 `npm install && npm run build && npm run install:plugin`）。安装时保留其他插件、账户配置以及我已有的 `plugin_data/agy-ssh` 服务器配置与加密凭据，不要强制退出当前客户端。完成后核对已安装版本号和产物文件，并提醒我刷新 `agy-ssh_ssh` MCP 服务（或重启 Antigravity 启用 Sidecar 面板）及打开方式。
 
-### 方法二：手动执行命令（推荐，通过 npm）
+### 方式二：手动命令安装（通过 npm）
 
 ```bash
 npx agy-ssh@latest
 ```
 
-升级到最新版本只需重新执行 `npx agy-ssh@latest`（或再次把上面提示词发给 Antigravity）。如需卸载插件（不会删除你已保存的服务器与加密凭据）：
+升级到最新版本只需重新执行 `npx agy-ssh@latest`（或再次把上面提示发给 Agent）。如需卸载插件（不会删除你已保存的服务器与加密凭据）：
 
 ```bash
 npx agy-ssh uninstall
 ```
 
-### 方法三：从源码安装
+### 方式三：从源码安装
 
 ```bash
 git clone https://github.com/xCube007/agy-ssh.git
