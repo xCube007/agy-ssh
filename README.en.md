@@ -11,35 +11,35 @@ English · [简体中文](./README.md)
 [Features](#features) · [Interface](#interface) · [Installation](#installation) · [Security](#security) · [AI Tools](#ai-tools) · [FAQ](#faq)
 
 [![License](https://img.shields.io/badge/license-MIT-2563eb)](#license)
-[![npm](https://img.shields.io/badge/npm%20package-v0.1.1-22c55e)](https://www.npmjs.com/package/agy-ssh)
+[![npm](https://img.shields.io/badge/npm%20package-v0.2.0-22c55e)](https://www.npmjs.com/package/agy-ssh)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933)](./package.json)
-[![Antigravity](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20MCP%20App-0ea5e9)](./plugin.json)
+[![Antigravity](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20Sidecar%20UI-0ea5e9)](./plugin.json)
 [![MCP](https://img.shields.io/badge/MCP-SSH2%20%2B%20SFTP%20%2B%20PTY-6366f1)](#ai-tools)
 
 </div>
 
 ---
 
-`agy-ssh` is a self-contained Antigravity plugin for SSH server management and remote operations. Manage multiple servers in a native side-pane or full-page MCP App panel, open a full-screen interactive `xterm.js` + `SSH2 PTY` terminal, and let AI run diagnostics, commands, and SFTP file transfers behind strict credential isolation and 3-tier safety guardrails.
+`agy-ssh` is a self-contained Antigravity plugin for SSH server management and remote operations. Manage multiple servers in Antigravity's official Sidecar UI side pane, open a full-screen interactive `xterm.js` + `SSH2 PTY` terminal, and let AI run diagnostics, commands, and SFTP file transfers behind strict credential isolation and 3-tier safety guardrails.
 
 ## Features
 
 | Area | Highlights |
 | :--- | :--- |
 | **Visual Server Management** | Add, edit, delete, and test SSH servers with inline latency and OS info; supports password auth and private key paths (`~` expansion + optional passphrase); auto-fills alias from host until customized, icon-only eye toggles for secrets, tags, default directory, notes, per-server AI toggle, and safety mode. |
-| **Full-Screen Interactive PTY Terminal** | Powered by `@xterm/xterm` + `@xterm/addon-fit` over a real `SSH2` PTY shell (`xterm-256color`) with full support for `vim`, `top`, `htop`, Tab completion, command history, `Ctrl+C`, dynamic resize, and session reattach (~64KB scrollback buffer). In the side pane, attach selected text or recent terminal output directly to AI chat context or send it to AI for analysis in one click. |
-| **Conversational AI Operations** | Ships with always-on `rules/AGENTS.md` and an on-demand `skills/ssh-ops` runbook so AI can list servers, test connectivity, execute commands, and browse/read/write/upload/download files over SFTP. When adding credentials, AI opens the panel with non-sensitive fields prefilled instead of asking for passwords in chat. |
-| **Encrypted Credential Isolation** | Passwords and key passphrases are written exclusively via `visibility: ["app"]` tools and stored encrypted in `secrets.enc.json` (AES-256-GCM with random 12-byte IVs). The 32-byte master key is protected with Windows DPAPI (`CurrentUser`) on Windows and `0600` file permissions on macOS/Linux. **AI models never see plaintext secrets.** |
+| **Full-Screen Interactive PTY Terminal** | Powered by `@xterm/xterm` + `@xterm/addon-fit` over a real `SSH2` PTY shell (`xterm-256color`) with full support for `vim`, `top`, `htop`, Tab completion, command history, `Ctrl+C`, dynamic resize, and session reattach (~64KB scrollback buffer). Send selected text or recent terminal output to AI for analysis in one click. |
+| **Conversational AI Operations** | Ships with always-on `rules/AGENTS.md` and an on-demand `skills/ssh-ops` runbook so AI can list servers, test connectivity, execute commands, and browse/read/write/upload/download files over SFTP. When adding credentials, AI stages prefilled non-sensitive fields and surfaces a clickable `sidecar://` pill instead of asking for passwords in chat. |
+| **Encrypted Credential Isolation** | Passwords and key passphrases are written exclusively through the local token-authenticated Sidecar panel and stored encrypted in `secrets.enc.json` (AES-256-GCM with random 12-byte IVs). The 32-byte master key is protected with Windows DPAPI (`CurrentUser`) on Windows and `0600` file permissions on macOS/Linux. **AI models never see plaintext secrets.** |
 | **3-Tier Safety Guardrails** | Independent per-server `permissive` / `standard` / `readonly` modes plus an `aiEnabled` switch, enforced with defense-in-depth across both a `PreToolUse` hook and the MCP server itself. |
-| **Built-in English / Chinese UI** | Automatically detects Antigravity's `hostContext.locale` (`en` / `zh`) with a one-click `中 / EN` toggle in the header, plus bilingual English/Chinese safety confirmation prompts. |
+| **Built-in English / Chinese UI** | Automatically detects locale (`en` / `zh`) with a one-click `中 / EN` toggle in the header, plus bilingual English/Chinese safety confirmation prompts. |
 | **Activity Audit Log** | Records both AI and console operations in a 500-entry ring buffer, filterable by source (All / AI / Console) and server. |
 
 ## Interface
 
-Built as a single self-contained HTML MCP App with zero external assets, `agy-ssh` automatically syncs with Antigravity's **Light / Dark themes** and host CSS tokens, auto-detects `hostContext.locale` with a one-click **`中 / EN`** header switcher, and adapts cleanly to both narrow **side pane (`aux_pane`)** and wide **global sidebar (`global`)** views:
+Built as an official **Sidecar UI** (local loopback HTTP + self-contained single-file bundle, with no remote sandbox or client debug-port requirements), `agy-ssh` automatically syncs with Antigravity's **Light / Dark themes** and host CSS tokens and includes a one-click **`中 / EN`** header switcher:
 
 1. **Servers**: Search by alias, host, or tag; inspect auth type, safety badge, and AI toggle at a glance; launch the terminal, run inline connectivity tests, edit configs, or delete with in-app confirmation.
-2. **Console**: Compact top toolbar (server selector, live connection indicator, reconnect/disconnect, clear, plus host-gated **Attach to Chat** and **Send to AI** buttons) over a 100%-height xterm.js viewport with zero wasted padding. Supports `Ctrl+Shift+C` / `Ctrl+C` (when text is selected) to copy, `Ctrl+Shift+V` to paste, and raw `Ctrl+C` (`SIGINT`) when nothing is selected.
+2. **Console**: Compact top toolbar (server selector, live connection indicator, reconnect/disconnect, clear, plus a conversation-gated **Send to AI** button) over a 100%-height xterm.js viewport with zero wasted padding. Supports `Ctrl+Shift+C` / `Ctrl+C` (when text is selected) to copy, `Ctrl+Shift+V` to paste, and raw `Ctrl+C` (`SIGINT`) when nothing is selected.
 3. **Activity**: Reverse-chronological timeline of AI and console actions showing server alias, action summary, exit code, duration, and errors.
 
 ## Installation
@@ -76,11 +76,10 @@ The installer deploys the plugin manifest, rules, skill, assets, compiled bundle
 - **Windows**: `%USERPROFILE%\.gemini\config\plugins\agy-ssh`
 - **macOS / Linux**: `~/.gemini/config/plugins/agy-ssh`
 
-After installing, refresh MCP servers in Antigravity (or confirm **SSH Manager** is enabled on the Customizations page) and open it via:
+After installing, refresh MCP servers in Antigravity (and confirm **SSH Manager** is enabled on the Customizations page) and open it via:
 
-- The side pane `+` menu → **SSH Manager** (`aux_pane`)
-- The left global sidebar → **SSH Manager** (`global`)
-- Chat prompt: *"Open SSH Manager and help me add a new server"*
+- The side pane `+` menu → **SSH Manager** (Sidecar UI)
+- Clicking the `[SSH Manager](sidecar://agy-ssh/ssh-manager/)` pill in chat, or prompting: *"Open SSH Manager and help me add a new server"*
 
 ## Security
 
@@ -136,7 +135,7 @@ npm run typecheck
 # Run Vitest unit tests + real localhost SSH2/SFTP/PTY integration tests
 npm test
 
-# Build all bundles (dist/server/index.js, dist/hooks/safety-guard.js, dist/ui/app.html)
+# Build all bundles (dist/server/index.js, dist/sidecar/index.js, dist/hooks/safety-guard.js, dist/ui/app.html)
 npm run build
 
 # Install into local Antigravity plugins directory

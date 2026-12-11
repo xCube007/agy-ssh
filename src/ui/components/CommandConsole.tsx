@@ -49,16 +49,21 @@ const WRITE_COALESCE_MS = 10;
 const READ_POLL_WAIT_MS = 8000;
 const RESIZE_DEBOUNCE_MS = 80;
 
-function readCssVar(name: string, fallback: string): string {
+function readCssVar(names: string | string[], fallback: string): string {
   if (typeof window === 'undefined' || !document.documentElement) return fallback;
-  const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return val || fallback;
+  const style = getComputedStyle(document.documentElement);
+  const list = Array.isArray(names) ? names : [names];
+  for (const name of list) {
+    const val = style.getPropertyValue(name).trim();
+    if (val) return val;
+  }
+  return fallback;
 }
 
 function buildXtermTheme(mode: 'light' | 'dark'): ITheme {
   if (mode === 'light') {
-    const bg = readCssVar('--color-background-primary', '#ffffff');
-    const fg = readCssVar('--color-text-primary', '#171b21');
+    const bg = readCssVar(['--background', '--color-background-primary'], '#ffffff');
+    const fg = readCssVar(['--foreground', '--color-text-primary'], '#171b21');
     return {
       background: bg,
       foreground: fg,
@@ -85,8 +90,8 @@ function buildXtermTheme(mode: 'light' | 'dark'): ITheme {
     };
   }
 
-  const bg = readCssVar('--color-background-primary', '#14171c');
-  const fg = readCssVar('--color-text-primary', '#e6edf3');
+  const bg = readCssVar(['--background', '--color-background-primary'], '#14171c');
+  const fg = readCssVar(['--foreground', '--color-text-primary'], '#e6edf3');
   return {
     background: bg,
     foreground: fg,

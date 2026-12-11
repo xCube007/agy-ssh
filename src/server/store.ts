@@ -7,6 +7,8 @@ import {
   type AuditEntry,
   type AuditSource,
   type AuthType,
+  type OpenPanelPayload,
+  type PanelIntent,
   type PermissionMode,
   type ServerConfig,
   type ServerSaveInput,
@@ -32,6 +34,8 @@ interface AuditFileSchema {
 const SERVERS_FILENAME = 'servers.json';
 const SECRETS_FILENAME = 'secrets.enc.json';
 const AUDIT_FILENAME = 'audit.json';
+const PANEL_INTENT_FILENAME = 'panel-intent.json';
+const PANEL_INTENT_TTL_MS = 2 * 60 * 1000;
 
 function writeJsonAtomicSync(filePath: string, data: unknown, mode = 0o600): void {
   const dir = path.dirname(filePath);
@@ -149,6 +153,7 @@ export class DataStore {
   private readonly serversPath: string;
   private readonly secretsPath: string;
   private readonly auditPath: string;
+  private readonly panelIntentPath: string;
   private readonly crypto: SecretCrypto;
 
   constructor(dataDir: string, options: DataStoreOptions = {}) {
@@ -157,6 +162,7 @@ export class DataStore {
     this.serversPath = path.join(this.dataDir, SERVERS_FILENAME);
     this.secretsPath = path.join(this.dataDir, SECRETS_FILENAME);
     this.auditPath = path.join(this.dataDir, AUDIT_FILENAME);
+    this.panelIntentPath = path.join(this.dataDir, PANEL_INTENT_FILENAME);
     this.crypto =
       options.crypto ??
       new SecretCrypto({
@@ -442,5 +448,41 @@ export class DataStore {
     const remaining = auditFile.entries.filter((e) => e.serverId !== serverId);
     this.writeAuditFile(remaining);
     return remaining;
+  }
+
+  savePanelIntent(payload: OpenPanelPayload): PanelIntent {
+    const intent: PanelIntent = {
+      ...(payload.tab ? { tab: payload.tab } : {}),
+      ...(payload.serverAlias ? { serverAlias: payload.serverAlias } : {}),
+      ...(payload.prefill ? { prefill: payload.prefill } : {}),
+      createdAt: new Date().toISOString(),
+    };
+    writeJsonAtomicSync(this.panelIntentPath, intent, 0o644);
+    return intent;
+  }
+
+  consumePanelIntent(maxAgeMs = PANEL_INTENT_TTL_MS): PanelIntent | null {
+    if (!fs.existsSync(this.panelIntentPath)) {
+      return null;
+    }
+    let parsed: PanelIntent | null = null;
+    try {
+      parsed = readJsonSafeSync<PanelIntent | null>(this.panelIntentPath, null);
+    } catch {
+      parsed = null;
+    }
+    try {
+      fs.rmSync(this.panelIntentPath, { force: true });
+    } catch {
+      // Ignore cleanup error if already removed concurrently
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      return null;
+    }
+    const ts = Date.parse(parsed.createdAt);
+    if (!Number.isFinite(ts) || Date.now() - ts > maxAgeMs) {
+      return null;
+    }
+    return parsed;
   }
 }

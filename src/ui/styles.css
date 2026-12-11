@@ -6,9 +6,9 @@
 
 :root {
   color-scheme: light;
-  --bg-primary: var(--color-background-primary, #ffffff);
-  --bg-secondary: var(--color-background-secondary, #f6f8fa);
-  --bg-tertiary: var(--color-background-tertiary, #eef2f6);
+  --bg-primary: var(--background, var(--color-background-primary, #ffffff));
+  --bg-secondary: var(--card, var(--color-background-secondary, #f6f8fa));
+  --bg-tertiary: var(--secondary, var(--color-background-tertiary, #eef2f6));
   --bg-inverse: var(--color-background-inverse, #181c22);
   --bg-disabled: var(--color-background-disabled, #f1f3f5);
   --bg-info: var(--color-background-info, #e8f1fd);
@@ -16,27 +16,27 @@
   --bg-success: var(--color-background-success, #e8f7ee);
   --bg-warning: var(--color-background-warning, #fef6e4);
 
-  --text-primary: var(--color-text-primary, #171b21);
-  --text-secondary: var(--color-text-secondary, #525d6b);
-  --text-tertiary: var(--color-text-tertiary, #7a8696);
-  --text-inverse: var(--color-text-inverse, #ffffff);
+  --text-primary: var(--foreground, var(--color-text-primary, #171b21));
+  --text-secondary: var(--muted-foreground, var(--color-text-secondary, #525d6b));
+  --text-tertiary: var(--muted-foreground, var(--color-text-tertiary, #7a8696));
+  --text-inverse: var(--primary-foreground, var(--color-text-inverse, #ffffff));
   --text-info: var(--color-text-info, #175cd3);
   --text-danger: var(--color-text-danger, #c62828);
   --text-success: var(--color-text-success, #16794b);
   --text-warning: var(--color-text-warning, #9a6700);
   --text-disabled: var(--color-text-disabled, #9ca3af);
 
-  --border-primary: var(--color-border-primary, #dce1e8);
-  --border-secondary: var(--color-border-secondary, #e8ecf1);
+  --border-primary: var(--border, var(--color-border-primary, #dce1e8));
+  --border-secondary: var(--border, var(--color-border-secondary, #e8ecf1));
   --border-info: var(--color-border-info, #b2d0fa);
   --border-danger: var(--color-border-danger, #f5c2c2);
   --border-success: var(--color-border-success, #b5e3c7);
   --border-warning: var(--color-border-warning, #f6d58e);
 
-  --ring-primary: var(--color-ring-primary, #2563eb);
+  --ring-primary: var(--ring, var(--color-ring-primary, #2563eb));
   --ring-danger: var(--color-ring-danger, #dc2626);
 
-  --accent-solid: #2563eb;
+  --accent-solid: var(--primary, #2563eb);
   --accent-solid-hover: #1d4ed8;
   --danger-solid: #dc2626;
   --danger-solid-hover: #b91c1c;
@@ -74,9 +74,9 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg-primary: var(--color-background-primary, #14171c);
-  --bg-secondary: var(--color-background-secondary, #1b2028);
-  --bg-tertiary: var(--color-background-tertiary, #242b35);
+  --bg-primary: var(--background, var(--color-background-primary, #14171c));
+  --bg-secondary: var(--card, var(--color-background-secondary, #1b2028));
+  --bg-tertiary: var(--secondary, var(--color-background-tertiary, #242b35));
   --bg-inverse: var(--color-background-inverse, #f1f5f9);
   --bg-disabled: var(--color-background-disabled, #1f242c);
   --bg-info: var(--color-background-info, rgba(56, 139, 253, 0.15));
@@ -84,27 +84,27 @@
   --bg-success: var(--color-background-success, rgba(63, 185, 80, 0.15));
   --bg-warning: var(--color-background-warning, rgba(210, 153, 34, 0.16));
 
-  --text-primary: var(--color-text-primary, #e6edf3);
-  --text-secondary: var(--color-text-secondary, #9aa6b5);
-  --text-tertiary: var(--color-text-tertiary, #738091);
-  --text-inverse: var(--color-text-inverse, #0f1419);
+  --text-primary: var(--foreground, var(--color-text-primary, #e6edf3));
+  --text-secondary: var(--muted-foreground, var(--color-text-secondary, #9aa6b5));
+  --text-tertiary: var(--muted-foreground, var(--color-text-tertiary, #738091));
+  --text-inverse: var(--primary-foreground, var(--color-text-inverse, #0f1419));
   --text-info: var(--color-text-info, #79c0ff);
   --text-danger: var(--color-text-danger, #ff7b72);
   --text-success: var(--color-text-success, #56d364);
   --text-warning: var(--color-text-warning, #e3b341);
   --text-disabled: var(--color-text-disabled, #596574);
 
-  --border-primary: var(--color-border-primary, #2e3642);
-  --border-secondary: var(--color-border-secondary, #232a34);
+  --border-primary: var(--border, var(--color-border-primary, #2e3642));
+  --border-secondary: var(--border, var(--color-border-secondary, #232a34));
   --border-info: var(--color-border-info, rgba(88, 166, 255, 0.35));
   --border-danger: var(--color-border-danger, rgba(248, 81, 73, 0.35));
   --border-success: var(--color-border-success, rgba(63, 185, 80, 0.35));
   --border-warning: var(--color-border-warning, rgba(210, 153, 34, 0.35));
 
-  --ring-primary: var(--color-ring-primary, #58a6ff);
+  --ring-primary: var(--ring, var(--color-ring-primary, #58a6ff));
   --ring-danger: var(--color-ring-danger, #f85149);
 
-  --accent-solid: #3b82f6;
+  --accent-solid: var(--primary, #3b82f6);
   --accent-solid-hover: #2563eb;
   --danger-solid: #ef4444;
   --danger-solid-hover: #dc2626;
@@ -134,9 +134,9 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg-primary: var(--color-background-primary, #14171c);
-    --bg-secondary: var(--color-background-secondary, #1b2028);
-    --bg-tertiary: var(--color-background-tertiary, #242b35);
+    --bg-primary: var(--background, var(--color-background-primary, #14171c));
+    --bg-secondary: var(--card, var(--color-background-secondary, #1b2028));
+    --bg-tertiary: var(--secondary, var(--color-background-tertiary, #242b35));
     --bg-inverse: var(--color-background-inverse, #f1f5f9);
     --bg-disabled: var(--color-background-disabled, #1f242c);
     --bg-info: var(--color-background-info, rgba(56, 139, 253, 0.15));
@@ -144,18 +144,18 @@
     --bg-success: var(--color-background-success, rgba(63, 185, 80, 0.15));
     --bg-warning: var(--color-background-warning, rgba(210, 153, 34, 0.16));
 
-    --text-primary: var(--color-text-primary, #e6edf3);
-    --text-secondary: var(--color-text-secondary, #9aa6b5);
-    --text-tertiary: var(--color-text-tertiary, #738091);
-    --text-inverse: var(--color-text-inverse, #0f1419);
+    --text-primary: var(--foreground, var(--color-text-primary, #e6edf3));
+    --text-secondary: var(--muted-foreground, var(--color-text-secondary, #9aa6b5));
+    --text-tertiary: var(--muted-foreground, var(--color-text-tertiary, #738091));
+    --text-inverse: var(--primary-foreground, var(--color-text-inverse, #0f1419));
     --text-info: var(--color-text-info, #79c0ff);
     --text-danger: var(--color-text-danger, #ff7b72);
     --text-success: var(--color-text-success, #56d364);
     --text-warning: var(--color-text-warning, #e3b341);
     --text-disabled: var(--color-text-disabled, #596574);
 
-    --border-primary: var(--color-border-primary, #2e3642);
-    --border-secondary: var(--color-border-secondary, #232a34);
+    --border-primary: var(--border, var(--color-border-primary, #2e3642));
+    --border-secondary: var(--border, var(--color-border-secondary, #232a34));
     --border-info: var(--color-border-info, rgba(88, 166, 255, 0.35));
     --border-danger: var(--color-border-danger, rgba(248, 81, 73, 0.35));
     --border-success: var(--color-border-success, rgba(63, 185, 80, 0.35));

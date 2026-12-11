@@ -10,7 +10,7 @@ Use this runbook whenever operating on remote servers through the `agy-ssh` MCP 
 ## 1. Discovery & Connectivity Check
 
 1. Call `ssh_list_servers` to see available servers, their aliases, tags, `permissionMode`, and `aiEnabled` flags.
-2. If no servers exist yet (or the target server is missing), call `open_ssh_panel` with `tab: "servers"` and optional `prefill` (non-sensitive fields only: `alias`, `host`, `port`, `username`, `description`, `tags`). Never ask the user for passwords or key passphrases in chat.
+2. If no servers exist yet (or the target server is missing), call `open_ssh_panel` with `tab: "servers"` and optional `prefill` (non-sensitive fields only: `alias`, `host`, `port`, `username`, `description`, `tags`), then surface `[SSH Manager](sidecar://agy-ssh/ssh-manager/)` so the user can open the Sidecar UI pane. Never ask the user for passwords or key passphrases in chat.
 3. If connectivity is uncertain, run `ssh_test_connection` on the target server first.
 
 ## 2. Read-Only Diagnostics First
@@ -36,8 +36,8 @@ Before making any change on a server, gather state using read-only commands:
 | `permissive` | AI commands and SFTP writes allowed directly | Still prefer inspect-then-change best practices |
 | `standard` | Routine ops allowed; destructive commands (`rm -rf`, `reboot`, `systemctl stop`, `mkfs`, etc.) and writes to `/etc/`, `/boot/`, `/usr/`, `/root/.ssh/` prompt for user confirmation | Explain the change clearly before triggering confirmation |
 | `readonly` | Writes, uploads, and mutating shell commands are blocked by both Hook and MCP Server | Stick strictly to read-only diagnostics (`ls`, `cat`, `df`, `free`, `ps`, `journalctl`, `systemctl status`, `docker ps/logs`, `ssh_read_file`, `ssh_list_dir`, `ssh_download_file`) |
-| `aiEnabled: false` | All AI tool calls are denied for that server | Tell the user AI access is turned off and call `open_ssh_panel` with `tab: "console"` and `serverAlias` if they want to run commands manually |
+| `aiEnabled: false` | All AI tool calls are denied for that server | Tell the user AI access is turned off, call `open_ssh_panel` with `tab: "console"` and `serverAlias`, and include `[SSH Manager](sidecar://agy-ssh/ssh-manager/)` if they want to run commands manually |
 
 ## 5. Escalating to Interactive Console
 
-If a task requires interactive troubleshooting or manual approval outside chat, call `open_ssh_panel` with `{ tab: "console", serverAlias: "<alias>" }` so the user can run commands directly in the built-in Console and attach output blocks back to the conversation.
+If a task requires interactive troubleshooting or manual approval outside chat, call `open_ssh_panel` with `{ tab: "console", serverAlias: "<alias>" }` and include `[SSH Manager](sidecar://agy-ssh/ssh-manager/)` so the user can open the Console in the side pane and send output blocks back to the conversation.

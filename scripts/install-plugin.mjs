@@ -89,8 +89,11 @@ function readJson(filePath) {
 function assertBuildArtifactsExist() {
   const required = [
     path.join(rootDir, 'dist', 'server', 'index.js'),
+    path.join(rootDir, 'dist', 'sidecar', 'index.js'),
     path.join(rootDir, 'dist', 'hooks', 'safety-guard.js'),
     path.join(rootDir, 'dist', 'ui', 'app.html'),
+    path.join(rootDir, 'sidecars', 'ssh-manager', 'sidecar.json'),
+    path.join(rootDir, 'sidecars', 'ssh-manager', 'main.mjs'),
   ];
   const missing = required.filter((p) => !fs.existsSync(p));
   if (missing.length > 0) {
@@ -170,7 +173,16 @@ function collectRuntimePackages(rootPkgNames) {
 }
 
 function copyDirClean(src, dest) {
-  fs.rmSync(dest, { recursive: true, force: true });
+  try {
+    fs.rmSync(dest, { recursive: true, force: true });
+  } catch (err) {
+    // On Windows, a running Antigravity sidecar holds its working directory handle (EPERM/EBUSY).
+    // Fall back to overwriting files in place so upgrades succeed without closing Antigravity first.
+    const code = err && typeof err === 'object' ? err.code : undefined;
+    if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') {
+      throw err;
+    }
+  }
   fs.cpSync(src, dest, { recursive: true, force: true });
 }
 
@@ -203,7 +215,7 @@ function runInstall(destDir) {
   );
 
   // Copy plugin directories and built dist/
-  const dirsToCopy = ['rules', 'skills', 'assets', 'dist'];
+  const dirsToCopy = ['rules', 'skills', 'sidecars', 'assets', 'dist'];
   for (const dir of dirsToCopy) {
     const src = path.join(rootDir, dir);
     if (fs.existsSync(src)) {
@@ -231,11 +243,12 @@ function runInstall(destDir) {
 
   const appHtmlSize = fs.statSync(path.join(destDir, 'dist', 'ui', 'app.html')).size;
   const serverSize = fs.statSync(path.join(destDir, 'dist', 'server', 'index.js')).size;
+  const sidecarSize = fs.statSync(path.join(destDir, 'dist', 'sidecar', 'index.js')).size;
   const hookSize = fs.statSync(path.join(destDir, 'dist', 'hooks', 'safety-guard.js')).size;
 
   console.log(`[agy-ssh] Installed plugin -> ${destDir}`);
   console.log(
-    `[agy-ssh] Bundles: server=${(serverSize / 1024).toFixed(1)} KB, hook=${(hookSize / 1024).toFixed(1)} KB, ui=${(appHtmlSize / 1024).toFixed(1)} KB`,
+    `[agy-ssh] Bundles: server=${(serverSize / 1024).toFixed(1)} KB, sidecar=${(sidecarSize / 1024).toFixed(1)} KB, hook=${(hookSize / 1024).toFixed(1)} KB, ui=${(appHtmlSize / 1024).toFixed(1)} KB`,
   );
   console.log(
     `[agy-ssh] Runtime packages (${runtimePackages.size}): ${[...runtimePackages.keys()].sort().join(', ')}`,

@@ -1,7 +1,7 @@
 {
   "name": "agy-ssh",
   "displayName": "SSH Manager",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Manage SSH servers in Antigravity with a built-in command console, SFTP file operations, encrypted credentials, and guarded AI server execution.",
   "author": {
     "name": "xCube007",

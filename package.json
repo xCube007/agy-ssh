@@ -1,6 +1,6 @@
 {
   "name": "agy-ssh",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "description": "Antigravity plugin for managing SSH servers with an interactive PTY terminal, SFTP file operations, encrypted credentials, and guarded AI execution.",
   "license": "MIT",
@@ -34,6 +34,7 @@
     "hooks.json",
     "rules/",
     "skills/",
+    "sidecars/",
     "assets/logo.svg",
     "scripts/install-plugin.mjs",
     "README.md",
@@ -49,9 +50,10 @@
   },
   "scripts": {
     "build:server": "node scripts/build-server.mjs --target=server",
+    "build:sidecar": "node scripts/build-server.mjs --target=sidecar",
     "build:hooks": "node scripts/build-server.mjs --target=hooks",
     "build:ui": "vite build",
-    "build": "npm run typecheck && npm run build:server && npm run build:hooks && npm run build:ui",
+    "build": "npm run typecheck && npm run build:server && npm run build:sidecar && npm run build:hooks && npm run build:ui",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
     "test": "vitest run",
     "install:plugin": "node scripts/install-plugin.mjs",

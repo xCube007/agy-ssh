@@ -10,10 +10,10 @@ function parseTarget(argv) {
   const arg = argv.find((a) => a.startsWith('--target='));
   if (!arg) return 'all';
   const value = arg.slice('--target='.length).trim().toLowerCase();
-  if (value === 'server' || value === 'hooks' || value === 'all') {
+  if (value === 'server' || value === 'sidecar' || value === 'hooks' || value === 'all') {
     return value;
   }
-  throw new Error(`Invalid --target value "${value}". Expected server | hooks | all.`);
+  throw new Error(`Invalid --target value "${value}". Expected server | sidecar | hooks | all.`);
 }
 
 async function buildServer() {
@@ -35,6 +35,34 @@ async function buildServer() {
     minify: false,
     // Keep ssh2 and optional native modules external so Node loads ssh2 cleanly on Windows/macOS/Linux.
     external: ['ssh2', 'cpu-features', '*.node'],
+    banner: {
+      js: [
+        "import { createRequire as __agyCreateRequire } from 'node:module';",
+        'const require = __agyCreateRequire(import.meta.url);',
+      ].join('\n'),
+    },
+    logLevel: 'info',
+  });
+}
+
+async function buildSidecar() {
+  const entry = path.join(rootDir, 'src', 'sidecar', 'index.ts');
+  const outfile = path.join(rootDir, 'dist', 'sidecar', 'index.js');
+  if (!fs.existsSync(entry)) {
+    throw new Error(`Sidecar entrypoint not found: ${entry}`);
+  }
+  fs.mkdirSync(path.dirname(outfile), { recursive: true });
+
+  await esbuild.build({
+    entryPoints: [entry],
+    outfile,
+    bundle: true,
+    platform: 'node',
+    target: 'node20',
+    format: 'esm',
+    sourcemap: false,
+    minify: false,
+    external: ['ssh2', 'cpu-features', '*.node', 'sidecar_sdk'],
     banner: {
       js: [
         "import { createRequire as __agyCreateRequire } from 'node:module';",
@@ -72,6 +100,9 @@ async function main() {
   const target = parseTarget(process.argv.slice(2));
   if (target === 'server' || target === 'all') {
     await buildServer();
+  }
+  if (target === 'sidecar' || target === 'all') {
+    await buildSidecar();
   }
   if (target === 'hooks' || target === 'all') {
     await buildHooks();

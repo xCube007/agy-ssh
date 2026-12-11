@@ -8,6 +8,8 @@ export type PanelTab = 'servers' | 'console' | 'activity';
 
 export type PolicyDecision = 'allow' | 'force_ask' | 'deny';
 
+export const SIDECAR_ID = 'agy-ssh/ssh-manager';
+export const SIDECAR_VIEW_LINK = `sidecar://${SIDECAR_ID}/`;
 export const APP_RESOURCE_URI = 'ui://agy-ssh/app.html';
 export const APP_MIME_TYPE = 'text/html;profile=mcp-app';
 export const DEFAULT_SSH_PORT = 22;
@@ -151,10 +153,15 @@ export interface OpenPanelPayload {
   prefill?: OpenPanelPrefill;
 }
 
+export interface PanelIntent extends OpenPanelPayload {
+  createdAt: string;
+}
+
 export interface AppStatePayload {
   servers: ServerConfig[];
   cwds: Record<string, string>;
   audit: AuditEntry[];
+  intent?: PanelIntent | null;
 }
 
 export interface OpenPanelToolResult extends AppStatePayload, OpenPanelPayload {}

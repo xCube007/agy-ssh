@@ -3,24 +3,14 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { evaluateOperationPolicy } from '../shared/policy.js';
 import {
-  APP_RESOURCE_URI,
   MAX_READ_FILE_BYTES,
+  SIDECAR_VIEW_LINK,
   type AppStatePayload,
   type OpenPanelToolResult,
   type ServerConfig,
 } from '../shared/types.js';
 import type { SshManager } from './ssh-manager.js';
 import type { DataStore } from './store.js';
-
-const OPEN_PANEL_META: Record<string, unknown> = {
-  ui: { resourceUri: APP_RESOURCE_URI },
-  'com.google.antigravity/ui': {
-    entrypoints: [
-      { type: 'aux_pane', title: 'SSH Manager' },
-      { type: 'global', title: 'SSH Manager' },
-    ],
-  },
-};
 
 function asStructured(value: object): Record<string, unknown> {
   return value as Record<string, unknown>;
@@ -108,13 +98,13 @@ export function registerModelTools(
   store: DataStore,
   sshManager: SshManager,
 ): void {
-  // 1. open_ssh_panel (MCP App entrypoint: aux_pane + global)
+  // 1. open_ssh_panel (Sidecar UI intent + pill link)
   server.registerTool(
     'open_ssh_panel',
     {
       title: 'SSH Manager',
       description:
-        'Open the SSH Manager visual panel to add/edit servers, securely enter passwords or key passphrases, use the interactive PTY terminal, and review activity logs. All arguments are optional; pass {} to open the default view.',
+        'Stage an open/prefill directive for the SSH Manager Sidecar UI panel (servers, console, or activity) and return a clickable sidecar:// pill link for the user. Never include passwords or passphrases.',
       inputSchema: {
         tab: z
           .enum(['servers', 'console', 'activity'])
@@ -138,19 +128,21 @@ export function registerModelTools(
             'Optional non-sensitive fields to prefill in the Add Server form (never include passwords or passphrases).',
           ),
       },
-      _meta: OPEN_PANEL_META,
     },
     async (args) => {
       const state = buildAppState(store, sshManager);
-      const payload: OpenPanelToolResult = {
-        ...state,
+      const intent = store.savePanelIntent({
         ...(args.tab ? { tab: args.tab } : {}),
         ...(args.serverAlias ? { serverAlias: args.serverAlias } : {}),
         ...(args.prefill ? { prefill: args.prefill } : {}),
+      });
+      const payload: OpenPanelToolResult = {
+        ...state,
+        ...intent,
       };
 
       const lines = [
-        `Opened SSH Manager panel (${state.servers.length} server(s) configured).`,
+        `Prepared SSH Manager Sidecar panel (${state.servers.length} server(s) configured).`,
       ];
       if (args.prefill) {
         lines.push(
@@ -159,10 +151,11 @@ export function registerModelTools(
       } else if (args.serverAlias) {
         lines.push(`Focused server "${args.serverAlias}".`);
       }
+      lines.push(`Include this pill link for the user to open or toggle the panel: [SSH Manager](${SIDECAR_VIEW_LINK})`);
 
       return {
         content: [{ type: 'text', text: lines.join('\n') }],
-        structuredContent: asStructured(payload),
+        structuredContent: asStructured({ ...payload, sidecarLink: SIDECAR_VIEW_LINK }),
       };
     },
   );

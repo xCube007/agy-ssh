@@ -1,11 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  applyDocumentTheme,
-  applyHostFonts,
-  applyHostStyleVariables,
-  type McpUiHostContext,
-} from '@modelcontextprotocol/ext-apps';
-import { useApp, useDocumentTheme, useHostStyles } from '@modelcontextprotocol/ext-apps/react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AppClearAuditLogResult,
   AppDeleteServerResult,
@@ -16,7 +9,6 @@ import type {
   AuditSource,
   OpenPanelPayload,
   OpenPanelPrefill,
-  OpenPanelToolResult,
   PanelTab,
   PtyCloseResult,
   PtyOpenInput,
@@ -37,44 +29,18 @@ import { CommandConsole, type TerminalExtractPayload } from './components/Comman
 import { ServerFormModal } from './components/ServerFormModal';
 import { ServerList, type ServerTestUiState } from './components/ServerList';
 import { detectLocale, t, type UiLocale } from './i18n';
+import {
+  applySidecarThemeVariables,
+  callSidecarApi,
+  canSendSidecarMessage,
+  detectSidecarTheme,
+  sendSidecarMessage,
+  type ThemeMode,
+} from './sidecar-client';
 
 interface BannerMessage {
   kind: 'info' | 'success' | 'error' | 'warning';
   text: string;
-}
-
-interface CallToolResultLike {
-  isError?: boolean;
-  content?: Array<{ type: string; text?: string }>;
-  structuredContent?: Record<string, unknown>;
-}
-
-function extractToolError(result: CallToolResultLike, fallback: string): string {
-  const texts = (result.content || [])
-    .filter((block) => block.type === 'text' && typeof block.text === 'string')
-    .map((block) => block.text!.trim())
-    .filter(Boolean);
-  return texts.join('\n') || fallback;
-}
-
-function extractStructuredPayload<T>(result: CallToolResultLike): T | null {
-  if (result.structuredContent && typeof result.structuredContent === 'object') {
-    return result.structuredContent as unknown as T;
-  }
-  const textBlock = (result.content || []).find(
-    (block) => block.type === 'text' && typeof block.text === 'string',
-  );
-  if (textBlock?.text) {
-    try {
-      const parsed = JSON.parse(textBlock.text);
-      if (parsed && typeof parsed === 'object') {
-        return parsed as T;
-      }
-    } catch {
-      // Non-JSON text content; ignore fallback parse error.
-    }
-  }
-  return null;
 }
 
 function hasPrefillContent(prefill?: OpenPanelPrefill): prefill is OpenPanelPrefill {
@@ -99,36 +65,26 @@ function formatTerminalPayloadForModel(
   return `${header}\n\n${payload.text}`;
 }
 
-function applyContextStyling(ctx?: McpUiHostContext | null): void {
-  if (!ctx) return;
-  if (ctx.theme) {
-    applyDocumentTheme(ctx.theme);
-  }
-  if (ctx.styles?.variables) {
-    applyHostStyleVariables(ctx.styles.variables);
-  }
-  if (ctx.styles?.css?.fonts) {
-    applyHostFonts(ctx.styles.css.fonts);
-  }
-}
-
 export const App: React.FC = () => {
   const [locale, setLocale] = useState<UiLocale>(() => detectLocale());
-  const manualLocaleRef = useRef(false);
   const localeRef = useRef<UiLocale>(locale);
   localeRef.current = locale;
 
   const [activeTab, setActiveTab] = useState<PanelTab>('servers');
   const [servers, setServers] = useState<ServerConfig[]>([]);
+  const serversRef = useRef<ServerConfig[]>(servers);
+  serversRef.current = servers;
+
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => detectSidecarTheme());
   const [themeRevision, setThemeRevision] = useState(0);
 
   const [testStates, setTestStates] = useState<Record<string, ServerTestUiState>>({});
   const [togglingAiId, setTogglingAiId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const [loadingState, setLoadingState] = useState(false);
+  const [loadingState, setLoadingState] = useState(true);
   const [loadingAudit, setLoadingAudit] = useState(false);
   const [auditSourceFilter, setAuditSourceFilter] = useState<'all' | AuditSource>('all');
   const [auditServerFilter, setAuditServerFilter] = useState('');
@@ -140,9 +96,8 @@ export const App: React.FC = () => {
 
   const [banner, setBanner] = useState<BannerMessage | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
-  const receivedToolResultRef = useRef(false);
 
-  const documentTheme = useDocumentTheme();
+  const [canSendMessage, setCanSendMessage] = useState<boolean>(() => canSendSidecarMessage());
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -150,15 +105,54 @@ export const App: React.FC = () => {
     }
   }, [locale]);
 
-  const syncHostLocale = useCallback((hostLocale?: string | null) => {
-    if (manualLocaleRef.current) return;
-    if (hostLocale && hostLocale.trim()) {
-      setLocale(detectLocale(hostLocale));
-    }
+  useEffect(() => {
+    const syncTheme = (vars?: Record<string, string | undefined>) => {
+      const next = applySidecarThemeVariables(vars);
+      setThemeMode(next);
+      setThemeRevision((r) => r + 1);
+    };
+
+    syncTheme();
+    setCanSendMessage(canSendSidecarMessage());
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'theme-change') {
+        const cssVariables = event.data?.payload?.cssVariables as
+          | Record<string, string | undefined>
+          | undefined;
+        syncTheme(cssVariables);
+      }
+    };
+    window.addEventListener('message', onMessage);
+
+    const mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const onMediaChange = () => syncTheme();
+    mediaQuery?.addEventListener?.('change', onMediaChange);
+
+    // preload.js applies theme-change variables directly on documentElement.style
+    const observer = new MutationObserver(() => {
+      const next = detectSidecarTheme();
+      const currentAttr = document.documentElement.getAttribute('data-theme');
+      if (currentAttr !== next) {
+        document.documentElement.setAttribute('data-theme', next);
+        document.documentElement.style.colorScheme = next;
+      }
+      setThemeMode(next);
+      setThemeRevision((r) => r + 1);
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style', 'class'],
+    });
+
+    return () => {
+      window.removeEventListener('message', onMessage);
+      mediaQuery?.removeEventListener?.('change', onMediaChange);
+      observer.disconnect();
+    };
   }, []);
 
   const handleToggleLocale = useCallback(() => {
-    manualLocaleRef.current = true;
     setLocale((prev) => (prev === 'zh' ? 'en' : 'zh'));
   }, []);
 
@@ -218,126 +212,69 @@ export const App: React.FC = () => {
     [],
   );
 
-  const handleToolResultRef = useRef<(params: CallToolResultLike) => void>(() => {});
-  const handleToolInputRef = useRef<(args?: Record<string, unknown>) => void>(() => {});
-  const syncHostLocaleRef = useRef<(hostLocale?: string | null) => void>(syncHostLocale);
-  syncHostLocaleRef.current = syncHostLocale;
-
-  handleToolResultRef.current = (params: CallToolResultLike) => {
-    if (params.isError) {
-      showBanner('error', extractToolError(params, t(localeRef.current, 'err.toolFailed')));
-      return;
-    }
-    const payload = extractStructuredPayload<Partial<OpenPanelToolResult>>(params);
-    if (!payload) return;
-
-    receivedToolResultRef.current = true;
-    applyAppState(payload);
-    const nextServers = Array.isArray(payload.servers) ? payload.servers : servers;
-    applyPanelDirective(payload, nextServers);
-  };
-
-  handleToolInputRef.current = (args?: Record<string, unknown>) => {
-    if (!args || typeof args !== 'object') return;
-    const partial = args as Partial<OpenPanelPayload>;
-    if (partial.tab === 'servers' || partial.tab === 'console' || partial.tab === 'activity') {
-      setActiveTab(partial.tab);
-    }
-  };
-
-  const { app, isConnected, error: connectError } = useApp({
-    appInfo: { name: 'agy-ssh', version: '0.1.1' },
-    capabilities: {},
-    autoResize: true,
-    onAppCreated: (appInstance) => {
-      // Register all listeners BEFORE connect() completes so no initial notifications are missed.
-      appInstance.addEventListener('hostcontextchanged', (ctx) => {
-        applyContextStyling(ctx);
-        if (ctx.locale) {
-          syncHostLocaleRef.current(ctx.locale);
+  const fetchFullState = useCallback(
+    async (consumeIntent = false) => {
+      setLoadingState(true);
+      try {
+        const state = await callSidecarApi<AppStatePayload>('/api/state', { consumeIntent });
+        applyAppState(state);
+        if (state.intent) {
+          applyPanelDirective(state.intent, state.servers);
         }
-        setThemeRevision((r) => r + 1);
-      });
-      appInstance.addEventListener('toolinput', (params) => {
-        handleToolInputRef.current(params.arguments);
-      });
-      appInstance.addEventListener('toolresult', (params) => {
-        handleToolResultRef.current(params as unknown as CallToolResultLike);
-      });
-    },
-  });
-
-  // Apply host theme & CSS variables immediately on connect and on subsequent updates.
-  useHostStyles(app, isConnected ? app?.getHostContext() : null);
-
-  useEffect(() => {
-    if (isConnected && app) {
-      const ctx = app.getHostContext();
-      applyContextStyling(ctx);
-      if (ctx?.locale) {
-        syncHostLocale(ctx.locale);
+      } catch (err) {
+        showBanner(
+          'error',
+          t(localeRef.current, 'notice.loadStateFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      } finally {
+        setLoadingState(false);
       }
-      setThemeRevision((r) => r + 1);
-    }
-  }, [isConnected, app, syncHostLocale]);
-
-  const hostCapabilities = useMemo(
-    () => (isConnected && app ? app.getHostCapabilities() : undefined),
-    [isConnected, app],
+    },
+    [applyAppState, applyPanelDirective, showBanner],
   );
 
-  const canUpdateContext = Boolean(hostCapabilities?.updateModelContext);
-  const canSendMessage = Boolean(hostCapabilities?.message);
-
-  const callAppTool = useCallback(
-    async <T,>(name: string, args: Record<string, unknown> = {}): Promise<T> => {
-      if (!app || !isConnected) {
-        throw new Error(t(localeRef.current, 'err.notConnected'));
-      }
-      const result = (await app.callServerTool({
-        name,
-        arguments: args,
-      })) as CallToolResultLike;
-
-      if (result.isError) {
-        throw new Error(extractToolError(result, t(localeRef.current, 'err.toolFailed')));
-      }
-      const payload = extractStructuredPayload<T>(result);
-      if (payload === null) {
-        throw new Error(t(localeRef.current, 'err.emptyResponse', { name }));
-      }
-      return payload;
-    },
-    [app, isConnected],
-  );
-
-  const fetchFullState = useCallback(async () => {
-    setLoadingState(true);
+  const checkPendingIntent = useCallback(async () => {
     try {
-      const state = await callAppTool<AppStatePayload>('app_get_state', {});
-      applyAppState(state);
-    } catch (err) {
-      showBanner(
-        'error',
-        t(localeRef.current, 'notice.loadStateFailed', {
-          error: err instanceof Error ? err.message : String(err),
-        }),
-      );
-    } finally {
-      setLoadingState(false);
-    }
-  }, [callAppTool, applyAppState, showBanner]);
-
-  // Fallback initial fetch if open_ssh_panel toolresult wasn't delivered right after connect.
-  useEffect(() => {
-    if (!isConnected || !app) return;
-    const timer = window.setTimeout(() => {
-      if (!receivedToolResultRef.current) {
-        void fetchFullState();
+      const res = await callSidecarApi<{ intent: OpenPanelPayload | null }>('/api/intent', {});
+      if (res.intent) {
+        await fetchFullState(false);
+        applyPanelDirective(res.intent, serversRef.current);
       }
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [isConnected, app, fetchFullState]);
+    } catch {
+      // Ignore transient background intent check errors
+    }
+  }, [applyPanelDirective, fetchFullState]);
+
+  // Initial load on mount
+  useEffect(() => {
+    void fetchFullState(true);
+  }, [fetchFullState]);
+
+  // Pick up open_ssh_panel intents while the Sidecar pane stays open or regains focus
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (!document.hidden) {
+        setCanSendMessage(canSendSidecarMessage());
+        void checkPendingIntent();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        void checkPendingIntent();
+      }
+    }, 2000);
+
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      window.clearInterval(timer);
+    };
+  }, [checkPendingIntent]);
 
   const fetchAuditLog = useCallback(
     async (opts?: { serverId?: string; source?: 'all' | AuditSource }) => {
@@ -345,7 +282,7 @@ export const App: React.FC = () => {
       try {
         const src = opts?.source ?? auditSourceFilter;
         const srv = opts?.serverId ?? auditServerFilter;
-        const res = await callAppTool<AppGetAuditLogResult>('app_get_audit_log', {
+        const res = await callSidecarApi<AppGetAuditLogResult>('/api/audit/list', {
           serverId: srv || undefined,
           source: src === 'all' ? undefined : src,
           limit: 200,
@@ -362,15 +299,15 @@ export const App: React.FC = () => {
         setLoadingAudit(false);
       }
     },
-    [callAppTool, auditSourceFilter, auditServerFilter, showBanner],
+    [auditSourceFilter, auditServerFilter, showBanner],
   );
 
   // Refresh audit log when entering Activity tab.
   useEffect(() => {
-    if (isConnected && activeTab === 'activity') {
+    if (activeTab === 'activity') {
       void fetchAuditLog();
     }
-  }, [isConnected, activeTab, fetchAuditLog]);
+  }, [activeTab, fetchAuditLog]);
 
   const handleOpenAddModal = useCallback(() => {
     setModalMode('add');
@@ -388,8 +325,8 @@ export const App: React.FC = () => {
 
   const handleSaveServer = useCallback(
     async (input: ServerSaveInput) => {
-      const res = await callAppTool<AppSaveServerResult>(
-        'app_save_server',
+      const res = await callSidecarApi<AppSaveServerResult>(
+        '/api/servers/save',
         input as unknown as Record<string, unknown>,
       );
       applyAppState(res.state);
@@ -401,14 +338,16 @@ export const App: React.FC = () => {
           : t(localeRef.current, 'notice.serverAdded', { alias: res.server.alias }),
       );
     },
-    [callAppTool, applyAppState, showBanner],
+    [applyAppState, showBanner],
   );
 
   const handleDeleteServer = useCallback(
     async (serverId: string) => {
       setDeletingId(serverId);
       try {
-        const res = await callAppTool<AppDeleteServerResult>('app_delete_server', { serverId });
+        const res = await callSidecarApi<AppDeleteServerResult>('/api/servers/delete', {
+          serverId,
+        });
         applyAppState(res.state);
         setTestStates((prev) => {
           const next = { ...prev };
@@ -427,47 +366,41 @@ export const App: React.FC = () => {
         setDeletingId(null);
       }
     },
-    [callAppTool, applyAppState, showBanner],
+    [applyAppState, showBanner],
   );
 
-  const handleTestServerById = useCallback(
-    async (serverId: string) => {
+  const handleTestServerById = useCallback(async (serverId: string) => {
+    setTestStates((prev) => ({
+      ...prev,
+      [serverId]: { status: 'testing' },
+    }));
+    try {
+      const result = await callSidecarApi<ServerTestResult>('/api/servers/test', { serverId });
       setTestStates((prev) => ({
         ...prev,
-        [serverId]: { status: 'testing' },
+        [serverId]: {
+          status: result.ok ? 'ok' : 'fail',
+          result,
+          error: result.ok ? undefined : result.error || result.message,
+        },
       }));
-      try {
-        const result = await callAppTool<ServerTestResult>('app_test_server', { serverId });
-        setTestStates((prev) => ({
-          ...prev,
-          [serverId]: {
-            status: result.ok ? 'ok' : 'fail',
-            result,
-            error: result.ok ? undefined : result.error || result.message,
-          },
-        }));
-      } catch (err) {
-        setTestStates((prev) => ({
-          ...prev,
-          [serverId]: {
-            status: 'fail',
-            error: err instanceof Error ? err.message : String(err),
-          },
-        }));
-      }
-    },
-    [callAppTool],
-  );
+    } catch (err) {
+      setTestStates((prev) => ({
+        ...prev,
+        [serverId]: {
+          status: 'fail',
+          error: err instanceof Error ? err.message : String(err),
+        },
+      }));
+    }
+  }, []);
 
-  const handleTestServerInput = useCallback(
-    async (input: ServerTestInput): Promise<ServerTestResult> => {
-      return callAppTool<ServerTestResult>(
-        'app_test_server',
-        input as unknown as Record<string, unknown>,
-      );
-    },
-    [callAppTool],
-  );
+  const handleTestServerInput = useCallback((input: ServerTestInput): Promise<ServerTestResult> => {
+    return callSidecarApi<ServerTestResult>(
+      '/api/servers/test',
+      input as unknown as Record<string, unknown>,
+    );
+  }, []);
 
   const handleToggleAi = useCallback(
     async (server: ServerConfig, enabled: boolean) => {
@@ -487,8 +420,8 @@ export const App: React.FC = () => {
           permissionMode: server.permissionMode,
           aiEnabled: enabled,
         };
-        const res = await callAppTool<AppSaveServerResult>(
-          'app_save_server',
+        const res = await callSidecarApi<AppSaveServerResult>(
+          '/api/servers/save',
           payload as unknown as Record<string, unknown>,
         );
         applyAppState(res.state);
@@ -509,7 +442,7 @@ export const App: React.FC = () => {
         setTogglingAiId(null);
       }
     },
-    [callAppTool, applyAppState, showBanner],
+    [applyAppState, showBanner],
   );
 
   const handleOpenConsoleForServer = useCallback((serverId: string) => {
@@ -519,70 +452,43 @@ export const App: React.FC = () => {
 
   const handlePtyOpen = useCallback(
     (input: PtyOpenInput) =>
-      callAppTool<PtyOpenResult>('app_pty_open', input as unknown as Record<string, unknown>),
-    [callAppTool],
+      callSidecarApi<PtyOpenResult>('/api/pty/open', input as unknown as Record<string, unknown>),
+    [],
   );
 
   const handlePtyRead = useCallback(
     (input: PtyReadInput) =>
-      callAppTool<PtyReadResult>('app_pty_read', input as unknown as Record<string, unknown>),
-    [callAppTool],
+      callSidecarApi<PtyReadResult>('/api/pty/read', input as unknown as Record<string, unknown>),
+    [],
   );
 
   const handlePtyWrite = useCallback(
     (input: PtyWriteInput) =>
-      callAppTool<PtyWriteResult>('app_pty_write', input as unknown as Record<string, unknown>),
-    [callAppTool],
+      callSidecarApi<PtyWriteResult>('/api/pty/write', input as unknown as Record<string, unknown>),
+    [],
   );
 
   const handlePtyResize = useCallback(
     (input: PtyResizeInput) =>
-      callAppTool<PtyResizeResult>('app_pty_resize', input as unknown as Record<string, unknown>),
-    [callAppTool],
+      callSidecarApi<PtyResizeResult>(
+        '/api/pty/resize',
+        input as unknown as Record<string, unknown>,
+      ),
+    [],
   );
 
   const handlePtyClose = useCallback(
-    (sessionId: string) => callAppTool<PtyCloseResult>('app_pty_close', { sessionId }),
-    [callAppTool],
+    (sessionId: string) => callSidecarApi<PtyCloseResult>('/api/pty/close', { sessionId }),
+    [],
   );
 
-  const handleAttachContext = useCallback(
-    async (payload: TerminalExtractPayload) => {
-      if (!app || !canUpdateContext) return;
-      const loc = localeRef.current;
-      try {
-        const label = payload.isSelection
-          ? t(loc, 'console.contextLabelSelection', { alias: payload.serverAlias })
-          : t(loc, 'console.contextLabelRecent', { alias: payload.serverAlias });
-        await app.updateModelContext({
-          content: [
-            {
-              type: 'text',
-              text: formatTerminalPayloadForModel(payload, loc),
-              _meta: {
-                'com.google.antigravity/ui': {
-                  label,
-                },
-              },
-            },
-          ],
-        });
-        showBanner('success', t(loc, 'notice.contextAttached'));
-      } catch (err) {
-        showBanner(
-          'error',
-          t(loc, 'notice.attachFailed', {
-            error: err instanceof Error ? err.message : String(err),
-          }),
-        );
-      }
-    },
-    [app, canUpdateContext, showBanner],
-  );
+  const handleAttachContext = useCallback(async () => {
+    // Sidecar SDK does not expose updateModelContext; button is hidden via canUpdateContext=false.
+  }, []);
 
   const handleSendToAi = useCallback(
     async (payload: TerminalExtractPayload) => {
-      if (!app || !canSendMessage) return;
+      if (!canSendMessage) return;
       const loc = localeRef.current;
       try {
         const body = formatTerminalPayloadForModel(payload, loc);
@@ -590,14 +496,7 @@ export const App: React.FC = () => {
           alias: payload.serverAlias,
           body,
         });
-        const res = await app.sendMessage({
-          role: 'user',
-          content: [{ type: 'text', text: prompt }],
-        });
-        if (res.isError) {
-          showBanner('error', t(loc, 'notice.messageRejected'));
-          return;
-        }
+        await sendSidecarMessage(prompt);
         showBanner('success', t(loc, 'notice.sentToAi'));
       } catch (err) {
         showBanner(
@@ -608,13 +507,13 @@ export const App: React.FC = () => {
         );
       }
     },
-    [app, canSendMessage, showBanner],
+    [canSendMessage, showBanner],
   );
 
   const handleClearAudit = useCallback(
     async (serverId?: string) => {
       try {
-        const res = await callAppTool<AppClearAuditLogResult>('app_clear_audit_log', {
+        const res = await callSidecarApi<AppClearAuditLogResult>('/api/audit/clear', {
           serverId: serverId || undefined,
         });
         setAudit(res.audit);
@@ -628,35 +527,13 @@ export const App: React.FC = () => {
         );
       }
     },
-    [callAppTool, showBanner],
+    [showBanner],
   );
 
   const activeConsoleServerId =
     selectedServerId && servers.some((s) => s.id === selectedServerId)
       ? selectedServerId
       : servers[0]?.id ?? null;
-
-  if (connectError) {
-    return (
-      <div className="app-shell">
-        <div className="empty-state" style={{ flex: 1 }}>
-          <h3 className="empty-state-title">{t(locale, 'app.connectErrorTitle')}</h3>
-          <p className="empty-state-desc">{connectError.message}</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isConnected) {
-    return (
-      <div className="app-shell">
-        <div className="empty-state" style={{ flex: 1 }}>
-          <span className="spinner" style={{ width: 20, height: 20 }} />
-          <p className="empty-state-desc">{t(locale, 'app.connecting')}</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="app-shell">
@@ -754,7 +631,7 @@ export const App: React.FC = () => {
             }
             onOpenConsole={handleOpenConsoleForServer}
             onToggleAi={handleToggleAi}
-            onRefresh={fetchFullState}
+            onRefresh={() => fetchFullState(false)}
           />
         )}
 
@@ -764,9 +641,9 @@ export const App: React.FC = () => {
             servers={servers}
             selectedServerId={activeConsoleServerId}
             onSelectServer={setSelectedServerId}
-            theme={documentTheme}
+            theme={themeMode}
             themeRevision={themeRevision}
-            canUpdateContext={canUpdateContext}
+            canUpdateContext={false}
             canSendMessage={canSendMessage}
             onPtyOpen={handlePtyOpen}
             onPtyRead={handlePtyRead}

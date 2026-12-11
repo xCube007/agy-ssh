@@ -226,3 +226,39 @@ describe('DataStore audit ring buffer', () => {
     expect(store.getAuditLog()).toEqual([]);
   });
 });
+
+describe('DataStore panel intent handoff', () => {
+  it('saves, consumes once, and expires stale panel intents', () => {
+    const { dir, store } = createStore();
+    expect(store.consumePanelIntent()).toBeNull();
+
+    const saved = store.savePanelIntent({
+      tab: 'console',
+      serverAlias: 'prod-web',
+      prefill: { host: '10.0.0.5', username: 'ubuntu' },
+    });
+    expect(saved.tab).toBe('console');
+    expect(saved.serverAlias).toBe('prod-web');
+    expect(saved.prefill?.host).toBe('10.0.0.5');
+
+    const consumed = store.consumePanelIntent();
+    expect(consumed?.tab).toBe('console');
+    expect(consumed?.serverAlias).toBe('prod-web');
+    expect(consumed?.prefill?.host).toBe('10.0.0.5');
+    // Second consume returns null
+    expect(store.consumePanelIntent()).toBeNull();
+
+    // Expired intent is discarded
+    const expiredPath = path.join(dir, 'panel-intent.json');
+    fs.writeFileSync(
+      expiredPath,
+      JSON.stringify({
+        tab: 'servers',
+        createdAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+      }),
+      'utf8',
+    );
+    expect(store.consumePanelIntent(60_000)).toBeNull();
+    expect(fs.existsSync(expiredPath)).toBe(false);
+  });
+});

@@ -17,6 +17,7 @@
   "include": [
     "src/shared/**/*.ts",
     "src/server/**/*.ts",
+    "src/sidecar/**/*.ts",
     "src/hooks/**/*.ts",
     "tests/**/*.ts"
   ],
