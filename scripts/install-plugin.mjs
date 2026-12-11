@@ -1,4 +1,6 @@
+#!/usr/bin/env node
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,16 +10,76 @@ const rootDir = path.resolve(__dirname, '..');
 
 const RUNTIME_ROOT_PACKAGES = ['ssh2'];
 
-function parseDestDir(argv) {
-  const destIdx = argv.indexOf('--dest');
-  if (destIdx !== -1 && argv[destIdx + 1]) {
-    return path.resolve(argv[destIdx + 1]);
-  }
-  const destEq = argv.find((a) => a.startsWith('--dest='));
-  if (destEq) {
-    return path.resolve(destEq.slice('--dest='.length));
-  }
+function defaultDestDir() {
   return path.join(os.homedir(), '.gemini', 'config', 'plugins', 'agy-ssh');
+}
+
+function printHelp() {
+  console.log(`agy-ssh — Antigravity SSH Manager Plugin Installer
+
+Usage:
+  npx agy-ssh [install] [--dest <dir>]   Install or update the plugin (default)
+  npx agy-ssh uninstall [--dest <dir>]   Remove the installed plugin directory
+  npx agy-ssh --help | -h                Show this help message
+
+Options:
+  --dest <dir>   Target plugin directory (default: ${defaultDestDir()})
+
+Notes:
+  User server configurations and encrypted credentials stored in Antigravity's
+  PLUGIN_DATA directory are preserved on both update and uninstall.`);
+}
+
+function parseCliArgs(argv) {
+  let command = 'install';
+  let commandExplicit = false;
+  let destDir = defaultDestDir();
+  let help = false;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      help = true;
+      continue;
+    }
+    if (arg === '--dest') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        throw new Error('Missing directory path after --dest.');
+      }
+      destDir = path.resolve(next);
+      i++;
+      continue;
+    }
+    if (arg.startsWith('--dest=')) {
+      const value = arg.slice('--dest='.length).trim();
+      if (!value) {
+        throw new Error('Missing directory path after --dest=.');
+      }
+      destDir = path.resolve(value);
+      continue;
+    }
+    if (!arg.startsWith('-') && !commandExplicit) {
+      if (arg === 'install' || arg === 'uninstall') {
+        command = arg;
+        commandExplicit = true;
+        continue;
+      }
+      if (arg === 'help') {
+        help = true;
+        commandExplicit = true;
+        continue;
+      }
+      throw new Error(
+        `Unknown command "${arg}". Run "npx agy-ssh --help" for usage.`,
+      );
+    }
+    throw new Error(
+      `Unknown argument "${arg}". Run "npx agy-ssh --help" for usage.`,
+    );
+  }
+
+  return { command, destDir, help };
 }
 
 function readJson(filePath) {
@@ -33,32 +95,64 @@ function assertBuildArtifactsExist() {
   const missing = required.filter((p) => !fs.existsSync(p));
   if (missing.length > 0) {
     throw new Error(
-      `Missing build artifacts:\n${missing.map((m) => `  - ${m}`).join('\n')}\nRun "npm run build" before "npm run install:plugin".`,
+      `Missing build artifacts:\n${missing.map((m) => `  - ${m}`).join('\n')}\nRun "npm run build" before installing.`,
     );
   }
 }
 
 function resolvePackageDir(pkgName, searchFromDirs) {
-  for (const base of searchFromDirs) {
-    const candidate = path.join(base, 'node_modules', ...pkgName.split('/'));
-    if (fs.existsSync(path.join(candidate, 'package.json'))) {
-      return candidate;
+  const pkgSegments = pkgName.split('/');
+
+  // 1. Walk up ancestor directories from each starting directory checking node_modules/<pkgName>/package.json
+  const checkedDirs = new Set();
+  for (const startDir of searchFromDirs) {
+    if (!startDir) continue;
+    let current = path.resolve(startDir);
+    while (true) {
+      if (!checkedDirs.has(current)) {
+        checkedDirs.add(current);
+        const candidate = path.join(current, 'node_modules', ...pkgSegments);
+        if (fs.existsSync(path.join(candidate, 'package.json'))) {
+          return candidate;
+        }
+      }
+      const parent = path.dirname(current);
+      if (parent === current) break;
+      current = parent;
     }
   }
+
+  // 2. Fallback to Node module resolution via createRequire from each starting directory
+  for (const startDir of searchFromDirs) {
+    if (!startDir) continue;
+    try {
+      const req = createRequire(path.join(path.resolve(startDir), 'package.json'));
+      const resolvedPkgJson = req.resolve(`${pkgName}/package.json`);
+      return path.dirname(resolvedPkgJson);
+    } catch {
+      // Optional or not resolvable from this root; continue trying others.
+    }
+  }
+
   return null;
 }
 
 function collectRuntimePackages(rootPkgNames) {
   const visited = new Map(); // pkgName -> source dir
-  const queue = [...rootPkgNames];
+  const queue = rootPkgNames.map((pkgName) => ({ pkgName, fromDir: rootDir }));
 
   while (queue.length > 0) {
-    const pkgName = queue.shift();
-    if (!pkgName || visited.has(pkgName)) continue;
+    const item = queue.shift();
+    if (!item || !item.pkgName || visited.has(item.pkgName)) continue;
 
-    const pkgDir = resolvePackageDir(pkgName, [rootDir]);
+    const searchRoots =
+      item.fromDir && item.fromDir !== rootDir
+        ? [item.fromDir, rootDir]
+        : [rootDir];
+    const pkgDir = resolvePackageDir(item.pkgName, searchRoots);
     if (!pkgDir) continue;
-    visited.set(pkgName, pkgDir);
+
+    visited.set(item.pkgName, pkgDir);
 
     const pkgJson = readJson(path.join(pkgDir, 'package.json'));
     const depNames = [
@@ -67,7 +161,7 @@ function collectRuntimePackages(rootPkgNames) {
     ];
     for (const dep of depNames) {
       if (!visited.has(dep)) {
-        queue.push(dep);
+        queue.push({ pkgName: dep, fromDir: pkgDir });
       }
     }
   }
@@ -80,10 +174,9 @@ function copyDirClean(src, dest) {
   fs.cpSync(src, dest, { recursive: true, force: true });
 }
 
-function main() {
+function runInstall(destDir) {
   assertBuildArtifactsExist();
 
-  const destDir = parseDestDir(process.argv.slice(2));
   fs.mkdirSync(destDir, { recursive: true });
 
   // Copy top-level plugin manifest & config files
@@ -126,7 +219,7 @@ function main() {
   const runtimePackages = collectRuntimePackages(RUNTIME_ROOT_PACKAGES);
   if (!runtimePackages.has('ssh2')) {
     throw new Error(
-      'Could not find "ssh2" in local node_modules. Run "npm install" first.',
+      'Could not resolve runtime dependency "ssh2" in node_modules. Run "npm install" first.',
     );
   }
 
@@ -140,21 +233,50 @@ function main() {
   const serverSize = fs.statSync(path.join(destDir, 'dist', 'server', 'index.js')).size;
   const hookSize = fs.statSync(path.join(destDir, 'dist', 'hooks', 'safety-guard.js')).size;
 
-  console.log(`[install-plugin] Installed agy-ssh -> ${destDir}`);
+  console.log(`[agy-ssh] Installed plugin -> ${destDir}`);
   console.log(
-    `[install-plugin] Bundles: server=${(serverSize / 1024).toFixed(1)} KB, hook=${(hookSize / 1024).toFixed(1)} KB, ui=${(appHtmlSize / 1024).toFixed(1)} KB`,
+    `[agy-ssh] Bundles: server=${(serverSize / 1024).toFixed(1)} KB, hook=${(hookSize / 1024).toFixed(1)} KB, ui=${(appHtmlSize / 1024).toFixed(1)} KB`,
   );
   console.log(
-    `[install-plugin] Runtime packages (${runtimePackages.size}): ${[...runtimePackages.keys()].sort().join(', ')}`,
+    `[agy-ssh] Runtime packages (${runtimePackages.size}): ${[...runtimePackages.keys()].sort().join(', ')}`,
   );
   console.log(
-    '[install-plugin] Next: Refresh MCP server "agy-ssh_ssh" in Antigravity (or call RefreshMcpServers) to activate changes.',
+    '[agy-ssh] Next: Refresh MCP server "agy-ssh_ssh" in Antigravity (or reopen Antigravity) to activate.',
   );
+}
+
+function runUninstall(destDir) {
+  if (!fs.existsSync(destDir)) {
+    console.log(`[agy-ssh] Plugin directory not found (already uninstalled): ${destDir}`);
+    console.log(
+      '[agy-ssh] Note: User data in Antigravity PLUGIN_DATA (servers.json, secrets.enc.json, audit.json) was left untouched.',
+    );
+    return;
+  }
+
+  fs.rmSync(destDir, { recursive: true, force: true });
+  console.log(`[agy-ssh] Uninstalled plugin directory -> ${destDir}`);
+  console.log(
+    '[agy-ssh] Note: User server configs and encrypted credentials in Antigravity PLUGIN_DATA were NOT deleted.',
+  );
+}
+
+function main() {
+  const { command, destDir, help } = parseCliArgs(process.argv.slice(2));
+  if (help) {
+    printHelp();
+    return;
+  }
+  if (command === 'uninstall') {
+    runUninstall(destDir);
+    return;
+  }
+  runInstall(destDir);
 }
 
 try {
   main();
 } catch (err) {
-  console.error('[install-plugin] Installation failed:', err instanceof Error ? err.message : err);
+  console.error('[agy-ssh] Error:', err instanceof Error ? err.message : err);
   process.exitCode = 1;
 }

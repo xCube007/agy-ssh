@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./assets/banner.png" alt="agy-ssh — Antigravity SSH Manager Plugin" width="100%" />
+<img src="https://raw.githubusercontent.com/xCube007/agy-ssh/main/assets/banner.png" alt="agy-ssh — Antigravity SSH Manager Plugin" width="100%" />
 
 # agy-ssh
 
@@ -11,7 +11,7 @@ English · [简体中文](./README.md)
 [Features](#features) · [Interface](#interface) · [Installation](#installation) · [Security](#security) · [AI Tools](#ai-tools) · [FAQ](#faq)
 
 [![License](https://img.shields.io/badge/license-MIT-2563eb)](#license)
-[![Version](https://img.shields.io/badge/version-v0.1.0-22c55e)](./plugin.json)
+[![npm](https://img.shields.io/badge/npm%20package-v0.1.0-22c55e)](https://www.npmjs.com/package/agy-ssh)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933)](./package.json)
 [![Antigravity](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20MCP%20App-0ea5e9)](./plugin.json)
 [![MCP](https://img.shields.io/badge/MCP-SSH2%20%2B%20SFTP%20%2B%20PTY-6366f1)](#ai-tools)
@@ -48,7 +48,19 @@ Built as a single self-contained HTML MCP App with zero external assets, `agy-ss
 - **Node.js ≥ 20** (Node 20 / 22 / 24 recommended)
 - **Antigravity 2.0+**
 
-### Clone, Build, and Install Locally
+### Quick Install (Recommended, via npm)
+
+```bash
+npx agy-ssh
+```
+
+Re-run `npx agy-ssh` anytime to update. To uninstall the plugin (your saved servers and encrypted credentials in `PLUGIN_DATA` are preserved):
+
+```bash
+npx agy-ssh uninstall
+```
+
+### Install from Source
 
 ```bash
 git clone https://github.com/xCube007/agy-ssh.git
@@ -58,7 +70,7 @@ npm run build
 npm run install:plugin
 ```
 
-`npm run install:plugin` deploys the plugin manifest, rules, skill, assets, compiled bundles (`dist/`), and minimal runtime dependencies (`ssh2` dependency closure) into:
+The installer deploys the plugin manifest, rules, skill, assets, compiled bundles (`dist/`), and minimal runtime dependencies (`ssh2` dependency closure) into (pass `--dest <dir>` to override):
 
 - **Windows**: `%USERPROFILE%\.gemini\config\plugins\agy-ssh`
 - **macOS / Linux**: `~/.gemini/config/plugins/agy-ssh`

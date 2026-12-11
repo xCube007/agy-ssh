@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./assets/banner.png" alt="agy-ssh — Antigravity SSH Manager Plugin" width="100%" />
+<img src="https://raw.githubusercontent.com/xCube007/agy-ssh/main/assets/banner.png" alt="agy-ssh — Antigravity SSH Manager Plugin" width="100%" />
 
 # agy-ssh
 
@@ -11,7 +11,7 @@
 [功能](#功能) · [界面](#界面) · [安装](#安装) · [安全机制](#安全机制) · [AI 工具](#ai-工具) · [常见问题](#常见问题)
 
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-2563eb)](#许可证)
-[![版本](https://img.shields.io/badge/version-v0.1.0-22c55e)](./plugin.json)
+[![npm](https://img.shields.io/badge/npm%20package-v0.1.0-22c55e)](https://www.npmjs.com/package/agy-ssh)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933)](./package.json)
 [![Antigravity](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20MCP%20App-0ea5e9)](./plugin.json)
 [![MCP](https://img.shields.io/badge/MCP-SSH2%20%2B%20SFTP%20%2B%20PTY-6366f1)](#ai-工具)
@@ -48,7 +48,19 @@
 - **Node.js ≥ 20**（推荐 Node 20 / 22 / 24）
 - **Antigravity 2.0+**
 
-### 克隆、构建并安装到本地 Antigravity
+### 一键安装（推荐，通过 npm）
+
+```bash
+npx agy-ssh
+```
+
+升级到最新版本只需重新执行 `npx agy-ssh`。如需卸载插件（不会删除你已保存的服务器与加密凭据）：
+
+```bash
+npx agy-ssh uninstall
+```
+
+### 从源码安装
 
 ```bash
 git clone https://github.com/xCube007/agy-ssh.git
@@ -58,7 +70,7 @@ npm run build
 npm run install:plugin
 ```
 
-`npm run install:plugin` 会将插件清单、规则、Skill、图标、编译产物（`dist/`）及最小运行时依赖（`ssh2` 依赖闭包）自动部署到：
+安装程序会将插件清单、规则、Skill、图标、编译产物（`dist/`）及最小运行时依赖（`ssh2` 依赖闭包）自动部署到（支持 `--dest <目录>` 自定义路径）：
 
 - **Windows**：`%USERPROFILE%\.gemini\config\plugins\agy-ssh`
 - **macOS / Linux**：`~/.gemini/config/plugins/agy-ssh`

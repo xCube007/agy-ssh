@@ -1,9 +1,49 @@
 {
   "name": "agy-ssh",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "Antigravity plugin for managing SSH servers with an interactive command console, SFTP file operations, encrypted credentials, and guarded AI execution.",
+  "description": "Antigravity plugin for managing SSH servers with an interactive PTY terminal, SFTP file operations, encrypted credentials, and guarded AI execution.",
+  "license": "MIT",
+  "author": "xCube007 <1191727771@qq.com> (https://github.com/xCube007)",
+  "homepage": "https://github.com/xCube007/agy-ssh#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xCube007/agy-ssh.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xCube007/agy-ssh/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "antigravity-plugin",
+    "mcp",
+    "mcp-app",
+    "ssh",
+    "sftp",
+    "pty",
+    "xterm",
+    "terminal"
+  ],
+  "bin": {
+    "agy-ssh": "scripts/install-plugin.mjs"
+  },
+  "files": [
+    "dist/",
+    "plugin.json",
+    "mcp_config.json",
+    "hooks.json",
+    "rules/",
+    "skills/",
+    "assets/logo.svg",
+    "scripts/install-plugin.mjs",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
   "engines": {
     "node": ">=20.0.0"
   },
@@ -14,15 +54,15 @@
     "build": "npm run typecheck && npm run build:server && npm run build:hooks && npm run build:ui",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
     "test": "vitest run",
-    "install:plugin": "node scripts/install-plugin.mjs"
+    "install:plugin": "node scripts/install-plugin.mjs",
+    "prepublishOnly": "npm run build && npm test"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "ssh2": "^1.16.0",
-    "zod": "^3.25.0"
+    "ssh2": "^1.16.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/ext-apps": "^1.7.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
@@ -36,6 +76,7 @@
     "typescript": "^5.8.0",
     "vite": "^6.3.0",
     "vite-plugin-singlefile": "^2.3.0",
-    "vitest": "^3.2.0"
+    "vitest": "^3.2.0",
+    "zod": "^3.25.0"
   }
 }
