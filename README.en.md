@@ -49,19 +49,27 @@ Built as an official **Sidecar UI** (local loopback HTTP + self-contained single
 - **Node.js ≥ 20** (Node 20 / 22 / 24 recommended)
 - **Antigravity 2.0+**
 
-### Quick Install (Recommended, via npm)
+### Option 1: Paste a Prompt into Antigravity (Easiest)
 
-```bash
-npx agy-ssh
+Copy and paste the prompt below into Antigravity to let the agent install or upgrade the plugin automatically:
+
+```text
+Install or update the Antigravity SSH Manager plugin for me: run `npx -y agy-ssh@latest` (if npm fetch fails, fall back to cloning https://github.com/xCube007/agy-ssh.git and running `npm install && npm run build && npm run install:plugin`). Once finished, tell me how to refresh the MCP server and open SSH Manager.
 ```
 
-Re-run `npx agy-ssh` anytime to update. To uninstall the plugin (your saved servers and encrypted credentials in `PLUGIN_DATA` are preserved):
+### Option 2: Run CLI Directly (Recommended, via npm)
+
+```bash
+npx agy-ssh@latest
+```
+
+Re-run `npx agy-ssh@latest` anytime to update (or paste the prompt above again). To uninstall the plugin (your saved servers and encrypted credentials in `PLUGIN_DATA` are preserved):
 
 ```bash
 npx agy-ssh uninstall
 ```
 
-### Install from Source
+### Option 3: Install from Source
 
 ```bash
 git clone https://github.com/xCube007/agy-ssh.git
