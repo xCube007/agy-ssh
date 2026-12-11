@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="SSH Manager">
+  <defs>
+    <linearGradient id="bg" x1="14" y1="14" x2="114" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="30" y1="36" x2="98" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded container with ~10% outer margin and high-contrast border -->
+  <rect x="13" y="13" width="102" height="102" rx="22" fill="url(#bg)" stroke="#475569" stroke-width="3"/>
+
+  <!-- Subtle top terminal bar -->
+  <path d="M16 37 H112" stroke="#334155" stroke-width="2"/>
+  <circle cx="30" cy="26" r="3.5" fill="#F87171"/>
+  <circle cx="42" cy="26" r="3.5" fill="#FBBF24"/>
+  <circle cx="54" cy="26" r="3.5" fill="#34D399"/>
+
+  <!-- Prompt chevron '>' -->
+  <path d="M33 56 L53 71 L33 86" fill="none" stroke="url(#accent)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Prompt cursor '_' -->
+  <line x1="62" y1="86" x2="88" y2="86" stroke="#F8FAFC" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Security shield/lock badge dot at top-right -->
+  <circle cx="96" cy="26" r="5" fill="#38BDF8"/>
+</svg>

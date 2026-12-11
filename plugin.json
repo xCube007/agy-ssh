@@ -1,0 +1,21 @@
+{
+  "name": "agy-ssh",
+  "displayName": "SSH Manager",
+  "version": "0.1.0",
+  "description": "Manage SSH servers in Antigravity with a built-in command console, SFTP file operations, encrypted credentials, and guarded AI server execution.",
+  "author": {
+    "name": "xCube007",
+    "url": "https://github.com/xCube007"
+  },
+  "homepage": "https://github.com/xCube007/agy-ssh",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xCube007/agy-ssh.git"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "列出我已配置的 SSH 服务器并检查它们的连通性",
+    "打开 SSH 管理面板，帮我添加一台新的服务器",
+    "连接到服务器检查磁盘空间、内存和最近的服务日志"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "agy-ssh-safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "^(call_mcp_tool|mcp_tool|(.*[_:/. -])?ssh_(exec|write_file|upload_file))$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./dist/hooks/safety-guard.js",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
