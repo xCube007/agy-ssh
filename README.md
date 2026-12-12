@@ -11,7 +11,7 @@
 [功能](#功能) · [界面](#界面) · [安装](#安装) · [安全机制](#安全机制) · [AI 工具](#ai-工具) · [常见问题](#常见问题)
 
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-2563eb)](#许可证)
-[![npm](https://img.shields.io/badge/npm%20package-v0.2.0-22c55e)](https://www.npmjs.com/package/agy-ssh)
+[![npm](https://img.shields.io/badge/npm%20package-v0.2.1-22c55e)](https://www.npmjs.com/package/agy-ssh)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933)](./package.json)
 [![Antigravity](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20Sidecar%20UI-0ea5e9)](./plugin.json)
 [![MCP](https://img.shields.io/badge/MCP-SSH2%20%2B%20SFTP%20%2B%20PTY-6366f1)](#ai-工具)
@@ -111,7 +111,7 @@ npm run install:plugin
 
 ## AI 工具
 
-插件向 AI 暴露 9 个模型可见工具（另外 14 个 `app_*` 工具仅限 MCP App 面板内部调用，对模型不可见）：
+插件向 AI 暴露 9 个模型可见工具（Sidecar 面板与本地后端通过内部 HTTP API 通信；另有 14 个 `app_*` 工具标为 `visibility: ["app"]`，对模型不可见）：
 
 | 工具名 | 用途 |
 | :--- | :--- |
@@ -153,9 +153,9 @@ npm run install:plugin
 ## 常见问题
 
 <details>
-<summary><strong>Q: 为什么在全局侧边栏（global）里看不到「附加到对话」和「发给 AI 分析」按钮？</strong></summary>
+<summary><strong>Q: 为什么在没有关联对话的面板中看不到「发给 AI 分析」按钮？</strong></summary>
 
-Antigravity 的全局视图不绑定具体对话，宿主不会下发 `updateModelContext` 与 `message` 能力。面板会根据 `app.getHostCapabilities()` 自动隐藏这两个按钮；在任意对话窗口右侧的侧边栏（`aux_pane`）打开 **SSH Manager** 时，这两个按钮会自动出现。
+「发给 AI 分析」通过 Antigravity Sidecar SDK（`window.sidecar.agent.sendMessage`）将终端选中文本或最近输出发送至当前对话；当面板未绑定具体对话（`window.sidecar.conversationId` 不可用）时，界面会自动隐藏该按钮。在任意对话右侧的侧边栏（`aux_pane`）打开 **SSH Manager** 即可使用。
 
 </details>
 

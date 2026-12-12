@@ -9,7 +9,7 @@ import { registerAppTools } from './tools-app.js';
 import { registerModelTools } from './tools-model.js';
 
 const SERVER_NAME = 'agy-ssh';
-const SERVER_VERSION = '0.2.0';
+const SERVER_VERSION = '0.2.1';
 
 const __filename = fileURLToPath(import.meta.url);
 

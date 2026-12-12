@@ -11,7 +11,7 @@ English · [简体中文](./README.md)
 [Features](#features) · [Interface](#interface) · [Installation](#installation) · [Security](#security) · [AI Tools](#ai-tools) · [FAQ](#faq)
 
 [![License](https://img.shields.io/badge/license-MIT-2563eb)](#license)
-[![npm](https://img.shields.io/badge/npm%20package-v0.2.0-22c55e)](https://www.npmjs.com/package/agy-ssh)
+[![npm](https://img.shields.io/badge/npm%20package-v0.2.1-22c55e)](https://www.npmjs.com/package/agy-ssh)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933)](./package.json)
 [![Antigravity](https://img.shields.io/badge/Antigravity-Plugin%20%2B%20Sidecar%20UI-0ea5e9)](./plugin.json)
 [![MCP](https://img.shields.io/badge/MCP-SSH2%20%2B%20SFTP%20%2B%20PTY-6366f1)](#ai-tools)
@@ -111,7 +111,7 @@ Every server has its own safety policy enforced by both the `PreToolUse` safety 
 
 ## AI Tools
 
-`agy-ssh` exposes 9 model-visible MCP tools (plus 14 `app_*` tools with `visibility: ["app"]` hidden from models):
+`agy-ssh` exposes 9 model-visible MCP tools (the Sidecar UI talks to its local backend over internal HTTP APIs, and 14 `app_*` tools marked `visibility: ["app"]` remain hidden from models):
 
 | Tool | Description |
 | :--- | :--- |
@@ -153,9 +153,9 @@ For fast UI iteration, set `AGY_SSH_APP_HTML` to point at a local HTML bundle pa
 ## FAQ
 
 <details>
-<summary><strong>Q: Why are "Attach to Chat" and "Send to AI" hidden in the global sidebar view?</strong></summary>
+<summary><strong>Q: Why is the "Send to AI" button hidden when no conversation is active?</strong></summary>
 
-Antigravity's global full-page view is not tied to an active conversation, so the host does not advertise `updateModelContext` or `message` capabilities there. The UI checks `app.getHostCapabilities()` and shows those actions automatically whenever you open **SSH Manager** in a conversation side pane (`aux_pane`).
+**Send to AI** uses Antigravity's Sidecar SDK (`window.sidecar.agent.sendMessage`) to send selected text or recent terminal output to the current thread. When the panel is opened without an associated conversation (`window.sidecar.conversationId` is unavailable), the UI hides this button automatically. Open **SSH Manager** in a conversation side pane (`aux_pane`) to use it.
 
 </details>
 
