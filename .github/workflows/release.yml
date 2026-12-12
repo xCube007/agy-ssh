@@ -1,0 +1,120 @@
+name: Release & Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump type ("none" publishes the current package.json version)'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - none
+      dist_tag:
+        description: 'npm dist-tag'
+        required: true
+        default: 'latest'
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
+        run: |
+          NPM_VER="$(npm --version)"
+          echo "Initial npm version: $NPM_VER"
+          if ! node -e '
+            const [maj, min, pat] = process.argv[1].split(".").map(Number);
+            const ok = maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1)));
+            process.exit(ok ? 0 : 1);
+          ' "$NPM_VER"; then
+            npm install -g npm@latest
+            echo "Upgraded npm version: $(npm --version)"
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Bump version, build & test, and push tag (workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+        run: |
+          NEW_VERSION="$(node scripts/bump-version.mjs "${{ inputs.bump }}" | tail -n 1)"
+          echo "Bumped version to $NEW_VERSION"
+
+          npm run build
+          npm test
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json plugin.json src/server/index.ts README.md README.en.md
+          git commit -m "chore: release v${NEW_VERSION}"
+          git tag "v${NEW_VERSION}"
+          git push origin HEAD:main
+          git push origin "v${NEW_VERSION}"
+
+      - name: Build & test (tag push or bump=none)
+        if: github.event_name == 'push' || inputs.bump == 'none'
+        run: |
+          npm run build
+          npm test
+
+      - name: Resolve release metadata
+        id: meta
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" != "${TAG}" ]; then
+            echo "::error::Tag ${{ github.ref_name }} does not match package.json version ${VERSION}"
+            exit 1
+          fi
+
+      - name: Publish to npm via OIDC Trusted Publishing
+        env:
+          DIST_TAG: ${{ inputs.dist_tag || 'latest' }}
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          if npm view "agy-ssh@${VERSION}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "agy-ssh@${VERSION} is already published on npm; skipping npm publish."
+          else
+            npm publish --provenance --registry=https://registry.npmjs.org --tag "${DIST_TAG}" --ignore-scripts
+          fi
+
+      - name: Ensure GitHub Release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release $TAG already exists."
+          else
+            gh release create "$TAG" --title "$TAG" --generate-notes
+          fi
